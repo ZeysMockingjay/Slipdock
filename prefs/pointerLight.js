@@ -1,10 +1,74 @@
 // Lets the light on the glowing icons follow the pointer.
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
-// Point the light on some icons at the pointer while it is in their window.
-export function lightIcons(window, icons) {
+import {PREFS_INTERFACE, PREFS_PATH} from '../prefsInterface.js';
+
+const ShellProxy = Gio.DBusProxy.makeProxyWrapper(PREFS_INTERFACE);
+
+const MOVING_INTERVAL_MS = 33;
+// While the pointer stays where it is, or inside the window.
+const RESTING_INTERVAL_MS = 150;
+const RESTING_AFTER_MS = 1000;
+
+/** Call `onMoved` with the pointer position relative to a window until it closes. */
+function followPointer(window, onMoved, onLeft) {
     const motion = new Gtk.EventControllerMotion();
-    motion.connect('motion', (_controller, x, y) => {
+    motion.connect('motion', (_controller, x, y) => onMoved(x, y));
+    motion.connect('leave', onLeft);
+    window.add_controller(motion);
+
+    // Only the extension knows about the pointer outside of the window.
+    const cancellable = new Gio.Cancellable();
+    // Without the extension, or with it off, the light stops at the window's edge.
+    const proxy = new ShellProxy(
+        Gio.DBus.session, 'org.gnome.Shell', PREFS_PATH, () => {}, cancellable,
+        Gio.DBusProxyFlags.DO_NOT_LOAD_PROPERTIES);
+    const pid = new Gio.Credentials().get_unix_pid();
+    let timerId = 0;
+    let last = [];
+    let movedAt = 0;
+    const askLater = () => {
+        const isResting =
+            GLib.get_monotonic_time() - movedAt > RESTING_AFTER_MS * 1000;
+        timerId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT, isResting ? RESTING_INTERVAL_MS : MOVING_INTERVAL_MS,
+            () => {
+                timerId = 0;
+                ask();
+                return GLib.SOURCE_REMOVE;
+            });
+    };
+    const ask = () => {
+        if (motion.contains_pointer || window.suspended || !proxy.g_name_owner) {
+            askLater();
+            return;
+        }
+        proxy.GetPointerRemote(pid, window.title, (position, error) => {
+            if (cancellable.is_cancelled())
+                return;
+            if (!error && (position[0] !== last[0] || position[1] !== last[1])) {
+                last = position;
+                movedAt = GLib.get_monotonic_time();
+                onMoved(...position);
+            }
+            askLater();
+        });
+    };
+    askLater();
+    window.connect('close-request', () => {
+        cancellable.cancel();
+        if (timerId)
+            GLib.Source.remove(timerId);
+        timerId = 0;
+        return false;
+    });
+}
+
+/** Point the light on some icons at the pointer until their window closes. */
+export function lightIcons(window, icons) {
+    followPointer(window, (x, y) => {
         for (const icon of icons) {
             const [ok, bounds] = icon.compute_bounds(window);
             if (!ok)
@@ -19,7 +83,5 @@ export function lightIcons(window, icons) {
             icon.setLight((x - centerX) / rangeX, (y - centerY) / rangeY);
             icon.setDistance?.(Math.hypot(x - centerX, y - centerY));
         }
-    });
-    motion.connect('leave', () => icons.forEach(icon => icon.setDistance?.(Infinity)));
-    window.add_controller(motion);
+    }, () => icons.forEach(icon => icon.setDistance?.(Infinity)));
 }

@@ -3,6 +3,7 @@
 import {DockManager} from './docking.js';
 import {Extension} from './dependencies/shell/extensions/extension.js';
 import {Main} from './dependencies/shell/ui.js';
+import {PointerService} from './pointerService.js';
 
 // We export this so it can be accessed by other extensions
 export let dockManager;
@@ -13,6 +14,7 @@ export default class DashToDockExtension extends Extension.Extension {
         // See: https://gitlab.gnome.org/GNOME/gnome-shell/-/merge_requests/4214
         this._shutdownID = global.connect('shutdown', () => this.disable());
         dockManager = new DockManager(this);
+        this._pointerService = new PointerService();
 
         if (!DockManager.settings.welcomeShown)
             this._showWelcome();
@@ -32,6 +34,8 @@ export default class DashToDockExtension extends Extension.Extension {
         Main.layoutManager.disconnectObject(this);
         global.disconnect(this._shutdownID);
         delete this._shutdownID;
+        this._pointerService?.destroy();
+        this._pointerService = null;
         dockManager?.destroy();
         dockManager = null;
     }

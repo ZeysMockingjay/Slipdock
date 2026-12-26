@@ -23,7 +23,9 @@ EXTRA_MODULES = \
                 locations.js \
                 locationsWorker.js \
                 notificationsMonitor.js \
+                pointerService.js \
                 pointerWatch.js \
+                prefsInterface.js \
                 windowPreview.js \
                 intellihide.js \
                 prefs.js \
