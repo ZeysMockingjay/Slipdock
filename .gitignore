@@ -5,5 +5,4 @@ slipdock@zeysmockingjay.github.io.zip
 *.mo
 po/slipdock.pot
 stylesheet.css
-Settings.ui.h
 _build

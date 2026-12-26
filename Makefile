@@ -33,8 +33,7 @@ EXTRA_MODULES = \
                 desktopIconsIntegration.js \
                 $(NULL)
 
-EXTRA_MEDIA = logo.svg \
-              glossy.svg \
+EXTRA_MEDIA = glossy.svg \
               highlight_stacked_bg.svg \
               highlight_stacked_bg_h.svg \
               $(NULL)

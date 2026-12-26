@@ -14,5 +14,8 @@
 "original-author": "micxgx@gmail.com",
 "url": "https://github.com/ZeysMockingjay/Slipdock",
 "gettext-domain": "slipdock",
+"donations": {
+    "buymeacoffee": "MaximilianRosenbaum"
+},
 "version-name": "0.3"
 }

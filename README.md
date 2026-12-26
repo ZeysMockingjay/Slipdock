@@ -1,27 +1,49 @@
+<div align="center">
+
+<img src="icon.png" alt="" width="96" />
+
 # Slipdock
 
-A dock for the GNOME desktop: launch apps and switch between windows without opening the overview.
+**A dock for your GNOME desktop that slips in when you need it.**
 
-**Slipdock is based on [Dash to Dock](https://github.com/ubuntu/dash-to-dock)**, created by Michele and built over many years by its contributors. Slipdock would not exist without their work, and their full history is part of this repository.
+Touch the edge of the screen and it is there.<br />
+Move away and it makes room for your windows again.
 
-Slipdock is an independent project, so please don't report its bugs to Dash to Dock.
+<a href="https://extensions.gnome.org/accounts/profile/ZeysMockingjay"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gnome-extensions_logo.svg" /><img src="docs/gnome-extensions_logo-dark.svg" alt="My extensions on GNOME Extensions" height="90" /></picture></a>
+&nbsp;&nbsp;&nbsp;&nbsp;
+<a href="https://buymeacoffee.com/MaximilianRosenbaum"><img src="docs/Buy-me-a-coffee.svg" alt="Buy Me a Coffee" height="48" /></a>
 
-## What it is for
+<sub>Slipdock is coming to GNOME Extensions. Until then, <a href="#installation">install it from source</a>.</sub>
 
-- The dock opens as soon as the pointer touches the screen edge. Pushing against the edge is still available as an option.
-- It stays open for a second after you leave it, or for as long as you like
-- A smooth animation that speeds up and slows down, and turns around at once when you change your mind
-- Auto-hide that keeps working after an error
-- A subtle highlight line around the dock. It lights up near the pointer, which you can turn off, and you choose its thickness and strength.
+<img src="docs/screenshot.png" alt="The dock at the bottom of an Ubuntu desktop, with its settings above" width="1022" />
+
+Based on **[Dash to Dock](https://github.com/ubuntu/dash-to-dock)** by Michele and its contributors
+
+</div>
+
+## Features
+
+**There when you need it**
+- Opens as soon as the pointer touches the screen edge, without a second push
+- Stays open for a second after you leave it, or for as long as you like
+- Slides smoothly in both directions, and turns around at once when you change your mind
+- Dodges your windows, stays visible all the time, or shows only in the overview
+
+**Make it yours**
 - All settings of Dash to Dock, sorted into five pages
+- A highlight line that lights up near your pointer. You choose its thickness and strength, and can turn it off.
+- On any side of the screen, on one monitor or on all of them
+- Your apps, open windows, trash and drives, with badges and previews
 
-This is early work.
+**Light on your computer**
+- Does nothing at all while it is hidden
+- Keeps working after an error, instead of getting stuck
 
-## Install from source
+## Installation
 
-You need `make`, `gettext` and `sassc`.
+Works with GNOME Shell 45 to 51. You need `make`, `gettext` and `sassc`.
 
-```bash
+```sh
 git clone https://github.com/ZeysMockingjay/Slipdock.git
 make -C Slipdock install
 ```
@@ -32,14 +54,18 @@ Log out and back in. Then use the Extensions app or Extension Manager:
 |---|---|
 | ![The switch of Ubuntu Dock is turned off](docs/turn-off-ubuntu-dock.png) | ![The switch of Slipdock is turned on](docs/turn-on-slipdock.png) |
 
-If you use Dash to Dock, turn that off as well. A short guide opens the first time and shows the same steps. Slipdock keeps its own settings, so your Dash to Dock settings stay as they are.
+If you use Dash to Dock, turn that off as well. A short guide opens the first time and shows the same steps. Slipdock keeps its own settings, so those of your old dock stay as they are.
 
-## Bugs and ideas
+## Feedback
 
-[Open an issue](https://github.com/ZeysMockingjay/Slipdock/issues).
+Found a bug or have an idea? [Open an issue](https://github.com/ZeysMockingjay/Slipdock/issues). Slipdock is an independent project, so please don't report its bugs to Dash to Dock.
+
+## Credits
+
+Slipdock is made by Maximilian Rosenbaum, and would not exist without **[Dash to Dock](https://github.com/ubuntu/dash-to-dock)**. It was created by Michele ([micheleg](https://github.com/micheleg)) and built over many years by [its contributors](https://github.com/ubuntu/dash-to-dock/graphs/contributors) and translators. Their full history is part of this repository.
+
+If you like the dock itself, they deserve your thanks first.
 
 ## License
 
-Slipdock is distributed under the terms of the GNU General Public License, version 2 or later, like Dash to Dock. See [COPYING](COPYING) for details.
-
-<sub>[Support Slipdock's development](https://buymeacoffee.com/MaximilianRosenbaum)</sub>
+[GPL-2.0-or-later](COPYING), like Dash to Dock

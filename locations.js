@@ -831,39 +831,38 @@ class TrashAppInfo extends LocationAppInfo {
         this._updateTrashCancellable = cancellable;
 
         try {
-            const trashInfo = await this.location.query_info_async(
-                Gio.FILE_ATTRIBUTE_TRASH_ITEM_COUNT,
-                Gio.FileQueryInfoFlags.NONE,
-                priority, cancellable);
-            this.empty = !trashInfo.get_attribute_uint32(
-                Gio.FILE_ATTRIBUTE_TRASH_ITEM_COUNT);
-            return;
+            this.empty = await this._isTrashEmpty(priority, cancellable);
         } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                logError(e, 'Impossible to get trash children from infos');
-        } finally {
-            cancellable.cancel();
-            if (this._updateIconCancellable === cancellable)
-                delete this._updateTrashCancellable;
-        }
-
-        try {
-            const childrenEnumerator = await this.location.enumerate_children_async(
-                Gio.FILE_ATTRIBUTE_STANDARD_TYPE, Gio.FileQueryInfoFlags.NONE,
-                priority, cancellable);
-            const children = await childrenEnumerator.next_files_async(1,
-                priority, cancellable);
-            this.empty = !children.length;
-
-            await childrenEnumerator.close_async(priority, null);
-        } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 logError(e, 'Impossible to enumerate trash children');
         } finally {
             cancellable.cancel();
-            if (this._updateIconCancellable === cancellable)
+            if (this._updateTrashCancellable === cancellable)
                 delete this._updateTrashCancellable;
         }
+    }
+
+    async _isTrashEmpty(priority, cancellable) {
+        // It is gone once the dock is turned off, which may be before this is done.
+        const {location} = this;
+        try {
+            const trashInfo = await location.query_info_async(
+                Gio.FILE_ATTRIBUTE_TRASH_ITEM_COUNT,
+                Gio.FileQueryInfoFlags.NONE,
+                priority, cancellable);
+            return !trashInfo.get_attribute_uint32(Gio.FILE_ATTRIBUTE_TRASH_ITEM_COUNT);
+        } catch (e) {
+            if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                throw e;
+            logError(e, 'Impossible to get trash children from infos');
+        }
+
+        const childrenEnumerator = await location.enumerate_children_async(
+            Gio.FILE_ATTRIBUTE_STANDARD_TYPE, Gio.FileQueryInfoFlags.NONE,
+            priority, cancellable);
+        const children = await childrenEnumerator.next_files_async(1, priority, cancellable);
+        await childrenEnumerator.close_async(priority, null);
+        return !children.length;
     }
 
     launchAction(action, timestamp) {

@@ -32,39 +32,44 @@ function drawEdge(cr, box, light, opacity) {
     strokeRimLight(cr, WHITE, light, DESIGN_SIZE * 0.6);
 }
 
-export function createLogo(size) {
-    const logo = createGlowArea(size, (cr, {x: lightX, y: lightY}) => {
-        const scale = size / DESIGN_SIZE;
-        const light = {x: lightX / scale, y: lightY / scale};
-        cr.scale(scale, scale);
+// Draw the logo with a light at a place.
+export function drawLogo(cr, size, {x: lightX, y: lightY}) {
+    const scale = size / DESIGN_SIZE;
+    const light = {x: lightX / scale, y: lightY / scale};
+    cr.save();
+    cr.scale(scale, scale);
 
-        roundedRectangle(cr, ...DESKTOP);
-        const desktop = new Cairo.LinearGradient(0, 6, 40, 122);
-        desktop.addColorStopRGBA(0, 0.33, 0.3, 0.74, 1);
-        desktop.addColorStopRGBA(0.6, 0.23, 0.36, 0.72, 1);
-        desktop.addColorStopRGBA(1, 0.15, 0.5, 0.66, 1);
-        cr.setSource(desktop);
+    roundedRectangle(cr, ...DESKTOP);
+    const desktop = new Cairo.LinearGradient(0, 6, 40, 122);
+    desktop.addColorStopRGBA(0, 0.33, 0.3, 0.74, 1);
+    desktop.addColorStopRGBA(0.6, 0.23, 0.36, 0.72, 1);
+    desktop.addColorStopRGBA(1, 0.15, 0.5, 0.66, 1);
+    cr.setSource(desktop);
+    cr.fillPreserve();
+    drawLight(cr, light.x, light.y, 0.24);
+    cr.fill();
+    drawEdge(cr, DESKTOP, light, 0.3);
+
+    roundedRectangle(cr, ...DOCK);
+    cr.setSourceRGBA(0.07, 0.09, 0.2, 0.62);
+    cr.fill();
+    const [dockX, dockY, dockWidth, dockHeight] = DOCK;
+    const appsWidth = APPS.length * APP_SIZE + (APPS.length - 1) * APP_GAP;
+    APPS.forEach((color, i) => {
+        roundedRectangle(cr,
+            dockX + (dockWidth - appsWidth) / 2 + i * (APP_SIZE + APP_GAP),
+            dockY + (dockHeight - APP_SIZE) / 2, APP_SIZE, APP_SIZE, 4.5);
+        cr.setSourceRGBA(...color, 1);
         cr.fillPreserve();
-        drawLight(cr, light.x, light.y, 0.24);
+        drawLight(cr, light.x, light.y, 0.3);
         cr.fill();
-        drawEdge(cr, DESKTOP, light, 0.3);
-
-        roundedRectangle(cr, ...DOCK);
-        cr.setSourceRGBA(0.07, 0.09, 0.2, 0.62);
-        cr.fill();
-        const [dockX, dockY, dockWidth, dockHeight] = DOCK;
-        const appsWidth = APPS.length * APP_SIZE + (APPS.length - 1) * APP_GAP;
-        APPS.forEach((color, i) => {
-            roundedRectangle(cr,
-                dockX + (dockWidth - appsWidth) / 2 + i * (APP_SIZE + APP_GAP),
-                dockY + (dockHeight - APP_SIZE) / 2, APP_SIZE, APP_SIZE, 4.5);
-            cr.setSourceRGBA(...color, 1);
-            cr.fillPreserve();
-            drawLight(cr, light.x, light.y, 0.3);
-            cr.fill();
-        });
-        drawEdge(cr, DOCK, light, 0.35);
     });
+    drawEdge(cr, DOCK, light, 0.35);
+    cr.restore();
+}
+
+export function createLogo(size) {
+    const logo = createGlowArea(size, (cr, light) => drawLogo(cr, size, light));
     // Keep the light exactly under the pointer.
     logo.lightRange = size / 2;
     return logo;
