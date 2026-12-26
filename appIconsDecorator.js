@@ -1,5 +1,6 @@
 // -*- mode: js; js-indent-level: 4; indent-tabs-mode: nil -*-
 
+import {Meta} from './dependencies/gi.js';
 
 import {
     AppIconIndicators,
@@ -35,6 +36,9 @@ export class AppIconsDecorator {
     }
 
     destroy() {
+        if (this._decorateLater)
+            Utils.laterRemove(this._decorateLater);
+        delete this._decorateLater;
         this._signals?.destroy();
         delete this._signals;
         this._methodInjections?.destroy();
@@ -86,14 +90,22 @@ export class AppIconsDecorator {
                     } else if (i instanceof AppDisplay.FolderIcon) {
                         decorateViewIcons(i.view);
                         this._signals.addWithLabel(Labels.ICONS, i.view,
-                            'view-loaded', () => decorateAppIcons());
+                            'view-loaded', () => queueDecorate());
                     }
                 });
             };
             decorateViewIcons(appDisplay);
         };
 
-        this._signals.add(appDisplay, 'view-loaded', () => decorateAppIcons());
+        // Moving a single icon loads the views many times in a row.
+        const queueDecorate = () => {
+            this._decorateLater ||= Utils.laterAdd(Meta.LaterType.BEFORE_REDRAW, () => {
+                delete this._decorateLater;
+                decorateAppIcons();
+            });
+        };
+
+        this._signals.add(appDisplay, 'view-loaded', () => queueDecorate());
         decorateAppIcons();
     }
 

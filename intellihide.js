@@ -105,6 +105,7 @@ export class Intellihide {
     enable() {
         this._isEnabled = true;
         this._status = OverlapStatus.UNDEFINED;
+        this._stopWaiting();
         global.get_window_actors().forEach(function (wa) {
             this._addWindowSignals(wa);
         }, this);
@@ -118,20 +119,25 @@ export class Intellihide {
             this._removeWindowSignals(wa);
 
         this._trackedWindows.clear();
+        this._stopWaiting();
+    }
 
-        if (this._checkOverlapTimeoutId > 0) {
+    _stopWaiting() {
+        if (this._checkOverlapTimeoutId > 0)
             GLib.source_remove(this._checkOverlapTimeoutId);
-            this._checkOverlapTimeoutId = 0;
-        }
+        this._checkOverlapTimeoutId = 0;
+        this._checkOverlapTimeoutContinue = false;
     }
 
     _windowCreated(display, metaWindow) {
-        this._addWindowSignals(metaWindow.get_compositor_private());
+        const actor = metaWindow.get_compositor_private();
+        if (actor)
+            this._addWindowSignals(actor);
         this._doCheckOverlap();
     }
 
     _addWindowSignals(wa) {
-        if (!this._handledWindow(wa))
+        if (this._trackedWindows.has(wa) || !this._handledWindow(wa))
             return;
 
         this._trackedWindows.set(wa, [
@@ -176,14 +182,17 @@ export class Intellihide {
 
         this._checkOverlapTimeoutId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT, INTELLIHIDE_CHECK_INTERVAL, () => {
-                this._doCheckOverlap();
-                if (this._checkOverlapTimeoutContinue) {
-                    this._checkOverlapTimeoutContinue = false;
-                    return GLib.SOURCE_CONTINUE;
-                } else {
+                const goOn = this._checkOverlapTimeoutContinue;
+                this._checkOverlapTimeoutContinue = false;
+                // Before the check: an error there must not stop all later ones.
+                if (!goOn)
                     this._checkOverlapTimeoutId = 0;
-                    return GLib.SOURCE_REMOVE;
+                try {
+                    this._doCheckOverlap();
+                } catch (error) {
+                    logError(error, 'Slipdock can\'t check which windows are over the dock');
                 }
+                return goOn ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE;
             });
     }
 
@@ -251,7 +260,10 @@ export class Intellihide {
     _intellihideFilterInteresting(wa) {
         const metaWin = wa.get_meta_window();
         const currentWorkspace = global.workspace_manager.get_active_workspace_index();
+        // Windows that are just being closed have none.
         const workspace = metaWin.get_workspace();
+        if (!workspace)
+            return false;
         const workspaceIndex = workspace.index();
 
         // Depending on the intellihide mode, exclude non-relevent windows

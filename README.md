@@ -8,11 +8,13 @@ Slipdock is an independent project, so please don't report its bugs to Dash to D
 
 ## What it is for
 
-- A dock that opens and hides without delay
-- Fewer stuck states
-- The same settings as Dash to Dock, in a clearer window
+- The dock opens as soon as the pointer touches the screen edge. Pushing against the edge is still available as an option.
+- A shorter, curved animation that turns around at once when you change your mind
+- Auto-hide that keeps working after an error
+- A fine highlight line that lights up near the pointer
+- All settings of Dash to Dock, sorted into five pages
 
-This is early work. For now it behaves like Dash to Dock.
+This is early work.
 
 ## Install from source
 

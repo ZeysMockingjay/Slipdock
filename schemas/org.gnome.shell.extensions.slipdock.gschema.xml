@@ -57,17 +57,17 @@
       <description>Dock is shown on the Left, Right, Top or Bottom side of the screen.</description>
     </key>
     <key type="d" name="animation-time">
-      <default>0.2</default>
+      <default>0.16</default>
       <summary>Animation time</summary>
       <description>Sets the time duration of the autohide effect.</description>
     </key>
     <key type="d" name="show-delay">
-      <default>0.25</default>
+      <default>0</default>
       <summary>Show delay</summary>
       <description>Sets the delay after the mouse reaches the screen border before showing the dock.</description>
     </key>
     <key type="d" name="hide-delay">
-      <default>0.20</default>
+      <default>0.1</default>
       <summary>Show delay</summary>
       <description>Sets the delay after the mouse left the dock before hiding it.</description>
     </key>
@@ -142,14 +142,19 @@
       <description>Enable or disable autohide mode</description>
     </key>
     <key type="b" name="require-pressure-to-show">
-      <default>true</default>
+      <default>false</default>
       <summary>Require pressure to show dash</summary>
       <description>Enable or disable requiring pressure to show the dash</description>
     </key>
     <key type="d" name="pressure-threshold">
-      <default>100</default>
+      <default>40</default>
       <summary>Pressure threshold</summary>
       <description>Sets how much pressure is needed to show the dash.</description>
+    </key>
+    <key type="b" name="highlight-line">
+      <default>true</default>
+      <summary>Highlight line</summary>
+      <description>A fine bright line on the edge of the dock, which lights up near the pointer.</description>
     </key>
     <key type="b" name="autohide-in-fullscreen">
       <default>false</default>

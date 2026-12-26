@@ -15,12 +15,15 @@ EXTRA_MODULES = \
                 appIconsDecorator.js \
                 appIconIndicators.js \
                 dockStruts.js \
+                drawing.js \
                 fileManager1API.js \
+                highlight.js \
                 imports.js \
                 launcherAPI.js \
                 locations.js \
                 locationsWorker.js \
                 notificationsMonitor.js \
+                pointerWatch.js \
                 windowPreview.js \
                 intellihide.js \
                 prefs.js \
@@ -28,7 +31,6 @@ EXTRA_MODULES = \
                 utils.js \
                 dbusmenuUtils.js \
                 desktopIconsIntegration.js \
-                Settings.ui \
                 $(NULL)
 
 EXTRA_MEDIA = logo.svg \
@@ -126,7 +128,7 @@ _build: all
 	-rm -fR ./_build
 	mkdir -p _build
 	cp $(BASE_MODULES) $(EXTRA_MODULES) _build
-	cp -a dependencies _build
+	cp -a dependencies prefs _build
 	cp stylesheet.css _build
 	mkdir -p _build/media
 	cd media ; cp $(EXTRA_MEDIA) ../_build/media/

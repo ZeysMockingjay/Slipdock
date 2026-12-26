@@ -1,11 +1,9 @@
 // -*- mode: js; js-indent-level: 4; indent-tabs-mode: nil -*-
 
-import GLib from 'gi://GLib';
-import GObject from 'gi://GObject';
+import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
-import Adw from 'gi://Adw';
 
 import {
     ExtensionPreferences,
@@ -15,1183 +13,594 @@ import {
     gettext as __,
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-const SCALE_UPDATE_TIMEOUT = 500;
-const DEFAULT_ICONS_SIZES = [128, 96, 64, 48, 32, 24, 16];
+import {getIssuesUri, showAboutWindow, SUPPORT_URI} from './prefs/aboutWindow.js';
+import {createBugIcon, createHeartIcon, createInfoIcon} from './prefs/glowIcons.js';
+import {MonitorsConfig} from './prefs/monitors.js';
+import {lightIcons} from './prefs/pointerLight.js';
+import {
+    createChoice, createGlowButtons, createScreenDrawing, openUri, RowFactory,
+} from './prefs/widgets.js';
 
-const TransparencyMode = Object.freeze({
-    DEFAULT: 0,
-    FIXED: 1,
-    DYNAMIC: 3,
-});
+const ICON_SIZES = [16, 24, 32, 48, 64, 96, 128];
+// Distance of the buttons from the corner of the window.
+const BUTTON_MARGIN = 11;
+// Keeps the pages above them.
+const BUTTON_BAR_HEIGHT = 54;
 
-const RunningIndicatorStyle = Object.freeze({
-    DEFAULT: 0,
-    DOTS: 1,
-    SQUARES: 2,
-    DASHES: 3,
-    SEGMENTED: 4,
-    SOLID: 5,
-    CILIORA: 6,
-    METRO: 7,
-});
+const Side = Object.freeze({TOP: 0, RIGHT: 1, BOTTOM: 2, LEFT: 3});
+const TransparencyMode = Object.freeze({DEFAULT: 0, FIXED: 1, DYNAMIC: 3});
 
-const MonitorsConfig = GObject.registerClass({
-    Signals: {
-        'updated': {},
-    },
-}, class MonitorsConfig extends GObject.Object {
-    static get XML_INTERFACE() {
-        return '<node>\
-            <interface name="org.gnome.Mutter.DisplayConfig">\
-                <method name="GetCurrentState">\
-                <arg name="serial" direction="out" type="u" />\
-                <arg name="monitors" direction="out" type="a((ssss)a(siiddada{sv})a{sv})" />\
-                <arg name="logical_monitors" direction="out" type="a(iiduba(ssss)a{sv})" />\
-                <arg name="properties" direction="out" type="a{sv}" />\
-                </method>\
-                <signal name="MonitorsChanged" />\
-            </interface>\
-        </node>';
-    }
+// When the dock is on the screen. Each is a combination of three settings.
+const SHOW_MODES = {
+    always: {'dock-fixed': true},
+    dodge: {'dock-fixed': false, 'intellihide': true, 'autohide': true},
+    autohide: {'dock-fixed': false, 'intellihide': false, 'autohide': true},
+    overview: {'dock-fixed': false, 'intellihide': false, 'autohide': false},
+};
 
-    static get ProxyWrapper() {
-        return Gio.DBusProxy.makeProxyWrapper(MonitorsConfig.XML_INTERFACE);
-    }
+const percent = value => `${Math.round(value * 100)} %`;
+const pixels = value => `${Math.round(value)} px`;
 
-    constructor() {
-        super();
-
-        this._monitorsConfigProxy = new MonitorsConfig.ProxyWrapper(
-            Gio.DBus.session,
-            'org.gnome.Mutter.DisplayConfig',
-            '/org/gnome/Mutter/DisplayConfig'
-        );
-
-        // Connecting to a D-Bus signal
-        this._monitorsConfigProxy.connectSignal('MonitorsChanged',
-            () => this._updateResources());
-
-        this._primaryMonitor = null;
-        this._monitors = [];
-        this._logicalMonitors = [];
-
-        this._updateResources();
-    }
-
-    _updateResources() {
-        this._monitorsConfigProxy.GetCurrentStateRemote((resources, err) => {
-            if (err) {
-                logError(err);
-                return;
-            }
-
-            const [serial_, monitors, logicalMonitors] = resources;
-            let index = 0;
-            for (const monitor of monitors) {
-                const [monitorSpecs, modes_, props] = monitor;
-                const [connector, vendor, product, serial] = monitorSpecs;
-                this._monitors.push({
-                    index: index++,
-                    active: false,
-                    connector, vendor, product, serial,
-                    displayName: props['display-name'].unpack(),
-                });
-            }
-
-            for (const logicalMonitor of logicalMonitors) {
-                const [x_, y_, scale_, transform_, isPrimary, monitorsSpecs] =
-                    logicalMonitor;
-
-                // We only care about the first one really
-                for (const monitorSpecs of monitorsSpecs) {
-                    const [connector, vendor, product, serial] = monitorSpecs;
-                    const monitor = this._monitors.find(m =>
-                        m.connector === connector && m.vendor === vendor &&
-                        m.product === product && m.serial === serial);
-
-                    if (monitor) {
-                        monitor.active = true;
-                        monitor.isPrimary = isPrimary;
-                        if (monitor.isPrimary)
-                            this._primaryMonitor = monitor;
-                        break;
-                    }
-                }
-            }
-
-            const activeMonitors = this._monitors.filter(m => m.active);
-            if (activeMonitors.length > 1 && logicalMonitors.length === 1) {
-                // We're in cloning mode, so let's just activate the primary monitor
-                this._monitors.forEach(m => (m.active = false));
-                this._primaryMonitor.active = true;
-            }
-
-            this._updateMonitorsIndexes();
-            this.emit('updated');
-        });
-    }
-
-    _updateMonitorsIndexes() {
-        // This function ensures that we follow the old Gdk indexing strategy
-        // for monitors, it can be removed when we don't care about breaking
-        // old user configurations or external apps configuring this extension
-        // such as ubuntu's gnome-control-center.
-        const {index: primaryMonitorIndex} = this._primaryMonitor;
-        for (const monitor of this._monitors) {
-            let {index} = monitor;
-            // The The dock uses the Gdk index for monitors, where the primary monitor
-            // always has index 0, so let's follow what dash-to-dock does in docking.js
-            // (as part of _createDocks), but using inverted math
-            index -= primaryMonitorIndex;
-
-            if (index < 0)
-                index += this._monitors.length;
-
-            monitor.index = index;
-        }
-    }
-
-    get primaryMonitor() {
-        return this._primaryMonitor;
-    }
-
-    get monitors() {
-        return this._monitors;
-    }
-});
-
-/**
- * @param settings
- */
-function setShortcut(settings) {
-    const shortcutText = settings.get_string('shortcut-text');
-    const [success, key, mods] = Gtk.accelerator_parse(shortcutText);
-
-    if (success && Gtk.accelerator_valid(key, mods)) {
-        const shortcut = Gtk.accelerator_name(key, mods);
-        settings.set_strv('shortcut', [shortcut]);
-    } else {
-        settings.set_strv('shortcut', []);
-    }
+function createGroup(title, rows, description = '') {
+    const group = new Adw.PreferencesGroup({title, description});
+    rows.forEach(row => group.add(row));
+    return group;
 }
 
-const DockSettings = GObject.registerClass({
-    Implements: [Gtk.BuilderScope],
-}, class DashToDockSettings extends GObject.Object {
-    _init(extensionPreferences) {
-        super._init();
+function createChoiceRow(title, {widget}) {
+    return new Adw.PreferencesRow({title, child: widget, activatable: false});
+}
 
-        this._extensionPreferences = extensionPreferences;
-        this._settings = extensionPreferences.getSettings(
-            'org.gnome.shell.extensions.slipdock');
-        this._appSwitcherSettings = new Gio.Settings({schema_id: 'org.gnome.shell.app-switcher'});
-        this._rtl = Gtk.Widget.get_default_direction() === Gtk.TextDirection.RTL;
-
-        this._builder = new Gtk.Builder();
-        this._builder.set_scope(this);
-        this._builder.set_translation_domain(
-            extensionPreferences.metadata['gettext-domain']);
-        this._builder.add_from_file(`${extensionPreferences.path}/Settings.ui`);
-
-        const notebook = this._builder.get_object('settings_notebook');
-        const group = new Adw.PreferencesGroup();
-        group.add(notebook);
-        this.page = new Adw.PreferencesPage();
-        this.page.add(group);
-
-        // Set a reasonable initial window height
-        this.page.connect('realize', () => {
-            const rootWindow = this.page.get_root();
-            rootWindow.set_default_size(-1, 850);
-            rootWindow.connect('close-request', () => this._onWindowsClosed());
-        });
-
-        // Timeout to delay the update of the settings
-        this._dock_size_timeout = 0;
-        this._icon_size_timeout = 0;
-        this._opacity_timeout = 0;
-
-        this._monitorsConfig = new MonitorsConfig();
-        this._bindSettings();
+// First widget of a type, at any depth.
+function findWidget(widget, type) {
+    if (widget instanceof type)
+        return widget;
+    for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+        const found = findWidget(child, type);
+        if (found)
+            return found;
     }
-
-    _onWindowsClosed() {
-        if (this._dock_size_timeout) {
-            GLib.source_remove(this._dock_size_timeout);
-            delete this._dock_size_timeout;
-        }
-
-        if (this._icon_size_timeout) {
-            GLib.source_remove(this._icon_size_timeout);
-            delete this._icon_size_timeout;
-        }
-
-        if (this._opacity_timeout) {
-            GLib.source_remove(this._opacity_timeout);
-            delete this._opacity_timeout;
-        }
-    }
-
-    vfunc_create_closure(builder, handlerName, flags, connectObject) {
-        if (flags & Gtk.BuilderClosureFlags.SWAPPED)
-            throw new Error('Unsupported template signal flag "swapped"');
-
-        if (typeof this[handlerName] === 'undefined')
-            throw new Error(`${handlerName} is undefined`);
-
-        return this[handlerName].bind(connectObject || this);
-    }
-
-    dock_display_combo_changed_cb(combo) {
-        if (!this._monitors?.length || this._updatingSettings)
-            return;
-
-        const preferredMonitor = this._monitors[combo.get_active()].connector;
-
-        this._updatingSettings = true;
-        this._settings.set_string('preferred-monitor-by-connector', preferredMonitor);
-        this._settings.set_int('preferred-monitor', -2);
-        this._updatingSettings = false;
-    }
-
-    position_top_button_toggled_cb(button) {
-        if (button.get_active())
-            this._settings.set_enum('dock-position', 0);
-    }
-
-    position_right_button_toggled_cb(button) {
-        if (button.get_active())
-            this._settings.set_enum('dock-position', 1);
-    }
-
-    position_bottom_button_toggled_cb(button) {
-        if (button.get_active())
-            this._settings.set_enum('dock-position', 2);
-    }
-
-    position_left_button_toggled_cb(button) {
-        if (button.get_active())
-            this._settings.set_enum('dock-position', 3);
-    }
-
-    icon_size_combo_changed_cb(combo) {
-        this._settings.set_int('dash-max-icon-size', this._allIconSizes[combo.get_active()]);
-    }
-
-    dock_size_scale_value_changed_cb(scale) {
-        // Avoid settings the size continuously
-        if (this._dock_size_timeout > 0)
-            GLib.source_remove(this._dock_size_timeout);
-        this._dock_size_timeout = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT, SCALE_UPDATE_TIMEOUT, () => {
-                this._settings.set_double('height-fraction', scale.get_value());
-                this._dock_size_timeout = 0;
-                return GLib.SOURCE_REMOVE;
-            });
-    }
-
-    icon_size_scale_value_changed_cb(scale) {
-        // Avoid settings the size consinuosly
-        if (this._icon_size_timeout > 0)
-            GLib.source_remove(this._icon_size_timeout);
-        this._icon_size_timeout = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT, SCALE_UPDATE_TIMEOUT, () => {
-                this._settings.set_int('dash-max-icon-size', scale.get_value());
-                this._icon_size_timeout = 0;
-                return GLib.SOURCE_REMOVE;
-            });
-    }
-
-    preview_size_scale_format_value_cb(scale, value) {
-        return value === 0 ? 'auto' : value;
-    }
-
-    preview_size_scale_value_changed_cb(scale) {
-        this._settings.set_double('preview-size-scale', scale.get_value());
-    }
-
-    custom_opacity_scale_value_changed_cb(scale) {
-        // Avoid settings the opacity consinuosly as it's change is animated
-        if (this._opacity_timeout > 0)
-            GLib.source_remove(this._opacity_timeout);
-        this._opacity_timeout = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT, SCALE_UPDATE_TIMEOUT, () => {
-                this._settings.set_double('background-opacity', scale.get_value());
-                this._opacity_timeout = 0;
-                return GLib.SOURCE_REMOVE;
-            });
-    }
-
-    min_opacity_scale_value_changed_cb(scale) {
-        // Avoid settings the opacity consinuosly as it's change is animated
-        if (this._opacity_timeout > 0)
-            GLib.source_remove(this._opacity_timeout);
-        this._opacity_timeout = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT, SCALE_UPDATE_TIMEOUT, () => {
-                this._settings.set_double('min-alpha', scale.get_value());
-                this._opacity_timeout = 0;
-                return GLib.SOURCE_REMOVE;
-            });
-    }
-
-    max_opacity_scale_value_changed_cb(scale) {
-        // Avoid settings the opacity consinuosly as it's change is animated
-        if (this._opacity_timeout > 0)
-            GLib.source_remove(this._opacity_timeout);
-        this._opacity_timeout = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT, SCALE_UPDATE_TIMEOUT, () => {
-                this._settings.set_double('max-alpha', scale.get_value());
-                this._opacity_timeout = 0;
-                return GLib.SOURCE_REMOVE;
-            });
-    }
-
-    all_windows_radio_button_toggled_cb(button) {
-        if (button.get_active())
-            this._settings.set_enum('intellihide-mode', 0);
-    }
-
-    focus_application_windows_radio_button_toggled_cb(button) {
-        if (button.get_active())
-            this._settings.set_enum('intellihide-mode', 1);
-    }
-
-    maximized_windows_radio_button_toggled_cb(button) {
-        if (button.get_active())
-            this._settings.set_enum('intellihide-mode', 2);
-    }
-
-    always_on_top_radio_button_toggled_cb(button) {
-        if (button.get_active())
-            this._settings.set_enum('intellihide-mode', 3);
-    }
-
-    _updateMonitorsSettings() {
-        // Monitor options
-        const preferredMonitor = this._settings.get_int('preferred-monitor');
-        const preferredMonitorByConnector = this._settings.get_string('preferred-monitor-by-connector');
-        const dockMonitorCombo = this._builder.get_object('dock_monitor_combo');
-
-        this._monitors = [];
-        dockMonitorCombo.remove_all();
-        let primaryIndex = -1;
-
-        // Add connected monitors
-        for (const monitor of this._monitorsConfig.monitors) {
-            if (!monitor.active && monitor.index !== preferredMonitor)
-                continue;
-
-            if (monitor.isPrimary) {
-                dockMonitorCombo.append_text(
-                    /* TRANSLATORS: This will be followed by Display Name - Connector. */
-                    `${__('Primary monitor: ') + monitor.displayName} - ${
-                        monitor.connector}`);
-                primaryIndex = this._monitors.length;
-            } else {
-                dockMonitorCombo.append_text(
-                    /* TRANSLATORS: Followed by monitor index, Display Name - Connector. */
-                    `${__('Secondary monitor ') + (monitor.index + 1)} - ${
-                        monitor.displayName} - ${monitor.connector}`);
-            }
-
-            this._monitors.push(monitor);
-
-            if (monitor.index === preferredMonitor ||
-                (preferredMonitor === -2 && preferredMonitorByConnector === monitor.connector))
-                dockMonitorCombo.set_active(this._monitors.length - 1);
-        }
-
-        if (dockMonitorCombo.get_active() < 0 && primaryIndex >= 0)
-            dockMonitorCombo.set_active(primaryIndex);
-    }
-
-    _update_scroll_action_warning() {
-        const sensitive = !this._builder.get_object('icon_size_fixed_checkbutton').get_active();
-        this._builder.get_object('note_about_fixed_size_icon').set_visible(!sensitive);
-    }
-
-    _bindSettings() {
-        // Position and size panel
-
-        this._updateMonitorsSettings();
-        this._monitorsConfig.connect('updated',
-            () => this._updateMonitorsSettings());
-        this._settings.connect('changed::preferred-monitor',
-            () => this._updateMonitorsSettings());
-        this._settings.connect('changed::preferred-monitor-by-connector',
-            () => this._updateMonitorsSettings());
-
-        // Position option
-        const position = this._settings.get_enum('dock-position');
-
-        switch (position) {
-        case 0:
-            this._builder.get_object('position_top_button').set_active(true);
-            break;
-        case 1:
-            this._builder.get_object('position_right_button').set_active(true);
-            break;
-        case 2:
-            this._builder.get_object('position_bottom_button').set_active(true);
-            break;
-        case 3:
-            this._builder.get_object('position_left_button').set_active(true);
-            break;
-        }
-
-        if (this._rtl) {
-            /* Left is Right in rtl as a setting */
-            this._builder.get_object('position_left_button').set_label(__('Right'));
-            this._builder.get_object('position_right_button').set_label(__('Left'));
-        }
-
-        // Intelligent autohide options
-        this._settings.bind('dock-fixed',
-            this._builder.get_object('intelligent_autohide_switch'),
-            'active',
-            Gio.SettingsBindFlags.INVERT_BOOLEAN);
-        this._settings.bind('dock-fixed',
-            this._builder.get_object('intelligent_autohide_button'),
-            'sensitive',
-            Gio.SettingsBindFlags.INVERT_BOOLEAN);
-        this._settings.bind('autohide',
-            this._builder.get_object('autohide_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('autohide-in-fullscreen',
-            this._builder.get_object('autohide_enable_in_fullscreen_checkbutton'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-dock-urgent-notify',
-            this._builder.get_object('show_dock_urgent_notify_checkbutton'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('require-pressure-to-show',
-            this._builder.get_object('require_pressure_checkbutton'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('intellihide',
-            this._builder.get_object('intellihide_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('animation-time',
-            this._builder.get_object('animation_duration_spinbutton'),
-            'value',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('hide-delay',
-            this._builder.get_object('hide_timeout_spinbutton'),
-            'value',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-delay',
-            this._builder.get_object('show_timeout_spinbutton'),
-            'value',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('pressure-threshold',
-            this._builder.get_object('pressure_threshold_spinbutton'),
-            'value',
-            Gio.SettingsBindFlags.DEFAULT);
-
-        // this._builder.get_object('animation_duration_spinbutton').set_value(
-        //   this._settings.get_double('animation-time'));
-
-        // Create dialog for intelligent autohide advanced settings
-        this._builder.get_object('intelligent_autohide_button').connect('clicked', () => {
-            const dialog = new Gtk.Dialog({
-                title: __('Intelligent autohide customization'),
-                transient_for: this.page.get_root(),
-                use_header_bar: true,
-                modal: true,
-            });
-
-            // GTK+ leaves positive values for application-defined response ids.
-            // Use +1 for the reset action
-            dialog.add_button(__('Reset to defaults'), 1);
-
-            const box = this._builder.get_object('intelligent_autohide_advanced_settings_box');
-            dialog.get_content_area().append(box);
-
-            this._settings.bind('intellihide',
-                this._builder.get_object('intellihide_mode_box'),
-                'sensitive',
-                Gio.SettingsBindFlags.GET);
-
-            // intellihide mode
-
-            const intellihideModeRadioButtons = [
-                this._builder.get_object('all_windows_radio_button'),
-                this._builder.get_object('focus_application_windows_radio_button'),
-                this._builder.get_object('maximized_windows_radio_button'),
-                this._builder.get_object('always_on_top_radio_button'),
-            ];
-
-            intellihideModeRadioButtons[this._settings.get_enum('intellihide-mode')].set_active(true);
-
-            this._settings.bind('autohide',
-                this._builder.get_object('require_pressure_checkbutton'),
-                'sensitive',
-                Gio.SettingsBindFlags.GET);
-
-            this._settings.bind('autohide',
-                this._builder.get_object('autohide_enable_in_fullscreen_checkbutton'),
-                'sensitive',
-                Gio.SettingsBindFlags.GET);
-
-            this._settings.bind('autohide',
-                this._builder.get_object('show_dock_urgent_notify_checkbutton'),
-                'sensitive',
-                Gio.SettingsBindFlags.GET);
-
-            this._settings.bind('require-pressure-to-show',
-                this._builder.get_object('show_timeout_spinbutton'),
-                'sensitive',
-                Gio.SettingsBindFlags.INVERT_BOOLEAN);
-            this._settings.bind('require-pressure-to-show',
-                this._builder.get_object('show_timeout_label'),
-                'sensitive',
-                Gio.SettingsBindFlags.INVERT_BOOLEAN);
-            this._settings.bind('require-pressure-to-show',
-                this._builder.get_object('pressure_threshold_spinbutton'),
-                'sensitive',
-                Gio.SettingsBindFlags.DEFAULT);
-            this._settings.bind('require-pressure-to-show',
-                this._builder.get_object('pressure_threshold_label'),
-                'sensitive',
-                Gio.SettingsBindFlags.DEFAULT);
-
-            dialog.connect('response', (_, id) => {
-                if (id === 1) {
-                    // restore default settings for the relevant keys
-                    const keys = ['intellihide', 'autohide', 'intellihide-mode',
-                        'autohide-in-fullscreen', 'show-dock-urgent-notify',
-                        'require-pressure-to-show', 'animation-time',
-                        'show-delay', 'hide-delay', 'pressure-threshold'];
-                    keys.forEach(function (val) {
-                        this._settings.set_value(val, this._settings.get_default_value(val));
-                    }, this);
-                    intellihideModeRadioButtons[this._settings.get_enum('intellihide-mode')].set_active(true);
-                } else {
-                    // remove the settings box so it doesn't get destroyed;
-                    dialog.get_content_area().remove(box);
-                    dialog.destroy();
-                }
-            });
-
-            dialog.present();
-        });
-
-        // size options
-        const dockSizeScale = this._builder.get_object('dock_size_scale');
-        dockSizeScale.set_value(this._settings.get_double('height-fraction'));
-        dockSizeScale.add_mark(0.9, Gtk.PositionType.TOP, null);
-        dockSizeScale.set_format_value_func((_, value) => {
-            return `${Math.round(value * 100)} %`;
-        });
-        const iconSizeScale = this._builder.get_object('icon_size_scale');
-        iconSizeScale.set_range(8, DEFAULT_ICONS_SIZES[0]);
-        iconSizeScale.set_value(this._settings.get_int('dash-max-icon-size'));
-        DEFAULT_ICONS_SIZES.forEach(val => {
-            iconSizeScale.add_mark(val, Gtk.PositionType.TOP, val.toString());
-        });
-        iconSizeScale.set_format_value_func((_, value) => {
-            return `${value} px`;
-        });
-        this._builder.get_object('preview_size_scale').set_value(
-            this._settings.get_double('preview-size-scale'));
-
-        // Corrent for rtl languages
-        if (this._rtl) {
-            // Flip value position: this is not done automatically
-            dockSizeScale.set_value_pos(Gtk.PositionType.LEFT);
-            iconSizeScale.set_value_pos(Gtk.PositionType.LEFT);
-            // I suppose due to a bug, having a more than one mark and one above
-            // a value of 100 makes the rendering of the marks wrong in rtl.
-            // This doesn't happen setting the scale as not flippable
-            // and then manually inverting it
-            iconSizeScale.set_flippable(false);
-            iconSizeScale.set_inverted(true);
-        }
-
-        this._settings.bind('icon-size-fixed',
-            this._builder.get_object('icon_size_fixed_checkbutton'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('extend-height',
-            this._builder.get_object('dock_size_extend_checkbutton'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('extend-height',
-            this._builder.get_object('dock_size_scale'),
-            'sensitive',
-            Gio.SettingsBindFlags.INVERT_BOOLEAN);
-        this._settings.bind('always-center-icons',
-            this._builder.get_object('dock_center_icons_check'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('extend-height',
-            this._builder.get_object('dock_center_icons_check'),
-            'sensitive',
-            Gio.SettingsBindFlags.DEFAULT);
-
-        this._settings.bind('multi-monitor',
-            this._builder.get_object('dock_monitor_combo'),
-            'sensitive',
-            Gio.SettingsBindFlags.INVERT_BOOLEAN);
-
-
-        // Apps panel
-
-        this._settings.bind('show-running',
-            this._builder.get_object('show_running_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        const applicationButtonIsolationButton =
-            this._builder.get_object('application_button_isolation_button');
-        const applicationButtonIsolationLabel =
-            applicationButtonIsolationButton.label;
-
-        const hasIsolationOverride = () =>
-            this._settings.get_user_value('isolate-workspaces') !== null;
-        const gnomeIsolation = () =>
-            this._appSwitcherSettings.get_boolean('current-workspace-only');
-
-        let updatingIsolationButton = false;
-        const updateIsolationButton = () => {
-            updatingIsolationButton = true;
-            applicationButtonIsolationButton.active = hasIsolationOverride()
-                ? this._settings.get_boolean('isolate-workspaces')
-                : gnomeIsolation();
-            updatingIsolationButton = false;
-            applicationButtonIsolationButton.label = hasIsolationOverride()
-                ? applicationButtonIsolationLabel
-                : `${applicationButtonIsolationLabel}\n${
-                    __('Follows GNOME Multitasking\'s Application Switching setting.')}`;
-        };
-        applicationButtonIsolationButton.connect('notify::active', check => {
-            if (updatingIsolationButton)
-                return;
-            if (check.active === gnomeIsolation())
-                this._settings.reset('isolate-workspaces');
-            else
-                this._settings.set_boolean('isolate-workspaces', check.active);
-        });
-        updateIsolationButton();
-        this._settings.connect('changed::isolate-workspaces',
-            updateIsolationButton);
-        this._appSwitcherSettings.connect('changed::current-workspace-only',
-            updateIsolationButton);
-        this._settings.bind('workspace-agnostic-urgent-windows',
-            this._builder.get_object('application_button_urgent_button'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('isolate-monitors',
-            this._builder.get_object('application_button_monitor_isolation_button'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-windows-preview',
-            this._builder.get_object('windows_preview_button'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('multi-monitor',
-            this._builder.get_object('multi_monitor_button'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-favorites',
-            this._builder.get_object('show_favorite_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-trash',
-            this._builder.get_object('show_trash_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-mounts',
-            this._builder.get_object('show_mounts_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-mounts-only-mounted',
-            this._builder.get_object('show_only_mounted_devices_check'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-mounts-network',
-            this._builder.get_object('show_network_volumes_check'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('isolate-locations',
-            this._builder.get_object('isolate_locations_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        const isolateLocationsBindings = ['show_trash_switch', 'show_mounts_switch'];
-        const updateIsolateLocations = () => {
-            this._builder.get_object('isolate_locations_row').sensitive =
-                isolateLocationsBindings.some(s => this._builder.get_object(s).active);
-        };
-        updateIsolateLocations();
-        isolateLocationsBindings.forEach(s => this._builder.get_object(s).connect(
-            'notify::active', () => updateIsolateLocations()));
-        this._settings.bind('dance-urgent-applications',
-            this._builder.get_object('wiggle_urgent_applications_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('hide-tooltip',
-            this._builder.get_object('hide_tooltip_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-icons-emblems',
-            this._builder.get_object('show_icons_emblems_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        const notificationsCounterCheck = this._builder.get_object(
-            'notifications_counter_check');
-        this._settings.bind('show-icons-notifications-counter',
-            notificationsCounterCheck,
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-icons-emblems',
-            notificationsCounterCheck,
-            'sensitive',
-            Gio.SettingsBindFlags.GET);
-
-        const applicationsOverrideCounter =
-            this._builder.get_object('applications_override_counter');
-        this._settings.bind('application-counter-overrides-notifications',
-            applicationsOverrideCounter,
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        notificationsCounterCheck.bind_property('active',
-            applicationsOverrideCounter, 'sensitive',
-            GObject.BindingFlags.SYNC_CREATE);
-        this._settings.connect('changed::show-icons-emblems', () => {
-            if (this._settings.get_boolean('show-icons-emblems'))
-                applicationsOverrideCounter.sensitive = notificationsCounterCheck.active;
-            else
-                applicationsOverrideCounter.sensitive = false;
-        });
-        this._settings.bind('show-show-apps-button',
-            this._builder.get_object('show_applications_button_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-apps-at-top',
-            this._builder.get_object('application_button_first_button'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-show-apps-button',
-            this._builder.get_object('application_button_first_button'),
-            'sensitive',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-show-apps-button',
-            this._builder.get_object('application_button_animation_button'),
-            'sensitive',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-apps-always-in-the-edge',
-            this._builder.get_object('show_apps_always_in_the_edge'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('show-show-apps-button',
-            this._builder.get_object('show_apps_always_in_the_edge'),
-            'sensitive',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('scroll-to-focused-application',
-            this._builder.get_object('scroll_to_icon_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-
-
-        // Behavior panel
-
-        this._settings.bind('hot-keys',
-            this._builder.get_object('hot_keys_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('hot-keys',
-            this._builder.get_object('overlay_button'),
-            'sensitive',
-            Gio.SettingsBindFlags.DEFAULT);
-
-        this._builder.get_object('click_action_combo').set_active(this._settings.get_enum('click-action'));
-        this._builder.get_object('click_action_combo').connect('changed', widget => {
-            this._settings.set_enum('click-action', widget.get_active());
-        });
-
-        this._builder.get_object('icon_size_fixed_checkbutton').connect('toggled', () => {
-            this._update_scroll_action_warning();
-        });
-        this._update_scroll_action_warning();
-
-        this._builder.get_object('scroll_action_combo').set_active(this._settings.get_enum('scroll-action'));
-        this._builder.get_object('scroll_action_combo').connect('changed', widget => {
-            this._settings.set_enum('scroll-action', widget.get_active());
-        });
-
-        this._builder.get_object('shift_click_action_combo').connect('changed', widget => {
-            this._settings.set_enum('shift-click-action', widget.get_active());
-        });
-
-        this._builder.get_object('middle_click_action_combo').connect('changed', widget => {
-            this._settings.set_enum('middle-click-action', widget.get_active());
-        });
-        this._builder.get_object('shift_middle_click_action_combo').connect('changed', widget => {
-            this._settings.set_enum('shift-middle-click-action', widget.get_active());
-        });
-
-        // Create dialog for number overlay options
-        this._builder.get_object('overlay_button').connect('clicked', () => {
-            const dialog = new Gtk.Dialog({
-                title: __('Show dock and application numbers'),
-                transient_for: this.page.get_root(),
-                use_header_bar: true,
-                modal: true,
-            });
-
-            // GTK+ leaves positive values for application-defined response ids.
-            // Use +1 for the reset action
-            dialog.add_button(__('Reset to defaults'), 1);
-
-            const box = this._builder.get_object('box_overlay_shortcut');
-            dialog.get_content_area().append(box);
-
-            this._builder.get_object('overlay_switch').set_active(
-                this._settings.get_boolean('hotkeys-overlay'));
-            this._builder.get_object('show_dock_switch').set_active(
-                this._settings.get_boolean('hotkeys-show-dock'));
-
-            // We need to update the shortcut 'strv' when the text is modified
-            this._settings.connect('changed::shortcut-text', () => setShortcut(this._settings));
-            this._settings.bind('shortcut-text',
-                this._builder.get_object('shortcut_entry'),
-                'text',
-                Gio.SettingsBindFlags.DEFAULT);
-
-            this._settings.bind('hotkeys-overlay',
-                this._builder.get_object('overlay_switch'),
-                'active',
-                Gio.SettingsBindFlags.DEFAULT);
-            this._settings.bind('hotkeys-show-dock',
-                this._builder.get_object('show_dock_switch'),
-                'active',
-                Gio.SettingsBindFlags.DEFAULT);
-            this._settings.bind('shortcut-timeout',
-                this._builder.get_object('timeout_spinbutton'),
-                'value',
-                Gio.SettingsBindFlags.DEFAULT);
-
-            dialog.connect('response', (_, id) => {
-                if (id === 1) {
-                    // restore default settings for the relevant keys
-                    const keys = ['shortcut-text', 'hotkeys-overlay',
-                        'hotkeys-show-dock', 'shortcut-timeout'];
-                    keys.forEach(function (val) {
-                        this._settings.set_value(val, this._settings.get_default_value(val));
-                    }, this);
-                } else {
-                    // remove the settings box so it doesn't get destroyed;
-                    dialog.get_content_area().remove(box);
-                    dialog.destroy();
-                }
-            });
-
-            dialog.present();
-        });
-
-        // Create dialog for middle-click options
-        this._builder.get_object('middle_click_options_button').connect('clicked', () => {
-            const dialog = new Gtk.Dialog({
-                title: __('Customize middle-click behavior'),
-                transient_for: this.page.get_root(),
-                use_header_bar: true,
-                modal: true,
-            });
-
-            // GTK+ leaves positive values for application-defined response ids.
-            // Use +1 for the reset action
-            dialog.add_button(__('Reset to defaults'), 1);
-
-            const box = this._builder.get_object('box_middle_click_options');
-            dialog.get_content_area().append(box);
-
-            this._builder.get_object('shift_click_action_combo').set_active(
-                this._settings.get_enum('shift-click-action'));
-
-            this._builder.get_object('middle_click_action_combo').set_active(
-                this._settings.get_enum('middle-click-action'));
-
-            this._builder.get_object('shift_middle_click_action_combo').set_active(
-                this._settings.get_enum('shift-middle-click-action'));
-
-            this._settings.bind('shift-click-action',
-                this._builder.get_object('shift_click_action_combo'),
-                'active-id',
-                Gio.SettingsBindFlags.DEFAULT);
-            this._settings.bind('middle-click-action',
-                this._builder.get_object('middle_click_action_combo'),
-                'active-id',
-                Gio.SettingsBindFlags.DEFAULT);
-            this._settings.bind('shift-middle-click-action',
-                this._builder.get_object('shift_middle_click_action_combo'),
-                'active-id',
-                Gio.SettingsBindFlags.DEFAULT);
-
-            dialog.connect('response', (_, id) => {
-                if (id === 1) {
-                    // restore default settings for the relevant keys
-                    const keys = ['shift-click-action', 'middle-click-action', 'shift-middle-click-action'];
-                    keys.forEach(function (val) {
-                        this._settings.set_value(val, this._settings.get_default_value(val));
-                    }, this);
-                    this._builder.get_object('shift_click_action_combo').set_active(
-                        this._settings.get_enum('shift-click-action'));
-                    this._builder.get_object('middle_click_action_combo').set_active(
-                        this._settings.get_enum('middle-click-action'));
-                    this._builder.get_object('shift_middle_click_action_combo').set_active(
-                        this._settings.get_enum('shift-middle-click-action'));
-                } else {
-                    // remove the settings box so it doesn't get destroyed;
-                    dialog.get_content_area().remove(box);
-                    dialog.destroy();
-                }
-            });
-
-            dialog.present();
-        });
-
-        // Appearance Panel
-
-        this._settings.bind('apply-custom-theme',
-            this._builder.get_object('customize_theme'),
-            'sensitive',
-            Gio.SettingsBindFlags.INVERT_BOOLEAN | Gio.SettingsBindFlags.GET);
-        this._settings.bind('apply-custom-theme',
-            this._builder.get_object('builtin_theme_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('custom-theme-shrink',
-            this._builder.get_object('shrink_dash_switch'),
-            'active',
-            Gio.SettingsBindFlags.DEFAULT);
-
-        // Running indicators
-        this._builder.get_object('running_indicators_combo').set_active(
-            this._settings.get_enum('running-indicator-style')
-        );
-        this._builder.get_object('running_indicators_combo').connect(
-            'changed',
-            widget => {
-                this._settings.set_enum('running-indicator-style', widget.get_active());
-            }
-        );
-
-        if (this._settings.get_enum('running-indicator-style') === RunningIndicatorStyle.DEFAULT)
-            this._builder.get_object('running_indicators_advance_settings_button').set_sensitive(false);
-
-        this._settings.connect('changed::running-indicator-style', () => {
-            if (this._settings.get_enum('running-indicator-style') === RunningIndicatorStyle.DEFAULT)
-                this._builder.get_object('running_indicators_advance_settings_button').set_sensitive(false);
-            else
-                this._builder.get_object('running_indicators_advance_settings_button').set_sensitive(true);
-        });
-
-        // Create dialog for running indicators advanced settings
-        this._builder.get_object('running_indicators_advance_settings_button').connect('clicked', () => {
-            const dialog = new Gtk.Dialog({
-                title: __('Customize running indicators'),
-                transient_for: this.page.get_root(),
-                use_header_bar: true,
-                modal: true,
-            });
-
-            const box = this._builder.get_object('running_dots_advance_settings_box');
-            dialog.get_content_area().append(box);
-
-            this._settings.bind('running-indicator-dominant-color',
-                this._builder.get_object('dominant_color_switch'),
-                'active',
-                Gio.SettingsBindFlags.DEFAULT);
-
-            this._settings.bind('custom-theme-customize-running-dots',
-                this._builder.get_object('dot_style_switch'),
-                'active',
-                Gio.SettingsBindFlags.DEFAULT);
-            this._settings.bind('custom-theme-customize-running-dots',
-                this._builder.get_object('dot_style_settings_box'),
-                'sensitive', Gio.SettingsBindFlags.DEFAULT);
-
-            const rgba = new Gdk.RGBA();
-            rgba.parse(this._settings.get_string('custom-theme-running-dots-color'));
-            this._builder.get_object('dot_color_colorbutton').set_rgba(rgba);
-
-            this._builder.get_object('dot_color_colorbutton').connect('notify::rgba', button => {
-                const css = button.rgba.to_string();
-
-                this._settings.set_string('custom-theme-running-dots-color', css);
-            });
-
-            rgba.parse(this._settings.get_string('custom-theme-running-dots-border-color'));
-            this._builder.get_object('dot_border_color_colorbutton').set_rgba(rgba);
-
-            this._builder.get_object('dot_border_color_colorbutton').connect('notify::rgba', button => {
-                const css = button.rgba.to_string();
-
-                this._settings.set_string('custom-theme-running-dots-border-color', css);
-            });
-
-            this._settings.bind('custom-theme-running-dots-border-width',
-                this._builder.get_object('dot_border_width_spin_button'),
-                'value',
-                Gio.SettingsBindFlags.DEFAULT);
-
-
-            dialog.connect('response', () => {
-                // remove the settings box so it doesn't get destroyed;
-                dialog.get_content_area().remove(box);
-                dialog.destroy();
-            });
-
-            dialog.present();
-        });
-
-        this._settings.bind('custom-background-color',
-            this._builder.get_object('custom_background_color_switch'),
-            'active', Gio.SettingsBindFlags.DEFAULT);
-        this._settings.bind('custom-background-color',
-            this._builder.get_object('custom_background_color'),
-            'sensitive', Gio.SettingsBindFlags.DEFAULT);
-
-        const rgba = new Gdk.RGBA();
-        rgba.parse(this._settings.get_string('background-color'));
-        this._builder.get_object('custom_background_color').set_rgba(rgba);
-
-        this._builder.get_object('custom_background_color').connect('notify::rgba', button => {
-            const css = button.rgba.to_string();
-
-            this._settings.set_string('background-color', css);
-        });
-
-        // Opacity
-        this._builder.get_object('customize_opacity_combo').set_active_id(
-            this._settings.get_enum('transparency-mode').toString()
-        );
-        this._builder.get_object('customize_opacity_combo').connect(
-            'changed',
-            widget => {
-                this._settings.set_enum('transparency-mode', parseInt(widget.get_active_id()));
-            }
-        );
-
-        const customOpacityScale = this._builder.get_object('custom_opacity_scale');
-        customOpacityScale.set_value(this._settings.get_double('background-opacity'));
-        customOpacityScale.set_format_value_func((_, value) => {
-            return `${Math.round(value * 100)}%`;
-        });
-
-        if (this._settings.get_enum('transparency-mode') !== TransparencyMode.FIXED)
-            this._builder.get_object('custom_opacity_scale').set_sensitive(false);
-
-        this._settings.connect('changed::transparency-mode', () => {
-            if (this._settings.get_enum('transparency-mode') !== TransparencyMode.FIXED)
-                this._builder.get_object('custom_opacity_scale').set_sensitive(false);
-            else
-                this._builder.get_object('custom_opacity_scale').set_sensitive(true);
-        });
-
-        if (this._settings.get_enum('transparency-mode') !== TransparencyMode.DYNAMIC)
-            this._builder.get_object('dynamic_opacity_button').set_sensitive(false);
-
-
-        this._settings.connect('changed::transparency-mode', () => {
-            if (this._settings.get_enum('transparency-mode') !== TransparencyMode.DYNAMIC)
-                this._builder.get_object('dynamic_opacity_button').set_sensitive(false);
-
-            else
-                this._builder.get_object('dynamic_opacity_button').set_sensitive(true);
-        });
-
-        // Create dialog for transparency advanced settings
-        this._builder.get_object('dynamic_opacity_button').connect('clicked', () => {
-            const dialog = new Gtk.Dialog({
-                title: __('Customize opacity'),
-                transient_for: this.page.get_root(),
-                use_header_bar: true,
-                modal: true,
-            });
-
-            const box = this._builder.get_object('advanced_transparency_dialog');
-            dialog.get_content_area().append(box);
-
-            this._settings.bind(
-                'customize-alphas',
-                this._builder.get_object('customize_alphas_switch'),
-                'active',
-                Gio.SettingsBindFlags.DEFAULT
-            );
-            this._settings.bind(
-                'customize-alphas',
-                this._builder.get_object('min_alpha_scale'),
-                'sensitive',
-                Gio.SettingsBindFlags.DEFAULT
-            );
-            this._settings.bind(
-                'customize-alphas',
-                this._builder.get_object('max_alpha_scale'),
-                'sensitive',
-                Gio.SettingsBindFlags.DEFAULT
-            );
-
-            const minAlphaScale = this._builder.get_object('min_alpha_scale');
-            const maxAlphaScale = this._builder.get_object('max_alpha_scale');
-            minAlphaScale.set_value(
-                this._settings.get_double('min-alpha')
-            );
-            minAlphaScale.set_format_value_func((_, value) => {
-                return `${Math.round(value * 100)} %`;
-            });
-            maxAlphaScale.set_format_value_func((_, value) => {
-                return `${Math.round(value * 100)} %`;
-            });
-
-            maxAlphaScale.set_value(
-                this._settings.get_double('max-alpha')
-            );
-
-            dialog.connect('response', () => {
-                // remove the settings box so it doesn't get destroyed;
-                dialog.get_content_area().remove(box);
-                dialog.destroy();
-            });
-
-            dialog.present();
-        });
-
-
-        this._settings.bind('unity-backlit-items',
-            this._builder.get_object('unity_backlit_items_switch'),
-            'active', Gio.SettingsBindFlags.DEFAULT
-        );
-        this._settings.bind('apply-glossy-effect',
-            this._builder.get_object('apply_gloss_effect_checkbutton'),
-            'active', Gio.SettingsBindFlags.DEFAULT
-        );
-        this._settings.bind('unity-backlit-items',
-            this._builder.get_object('apply_gloss_effect_checkbutton'),
-            'sensitive',
-            Gio.SettingsBindFlags.DEFAULT
-        );
-
-        this._settings.bind('force-straight-corner',
-            this._builder.get_object('force_straight_corner_switch'),
-            'active', Gio.SettingsBindFlags.DEFAULT);
-
-        this._settings.bind('disable-overview-on-startup',
-            this._builder.get_object('show_overview_on_startup_switch'),
-            'active', Gio.SettingsBindFlags.INVERT_BOOLEAN);
-
-        // About Panel
-
-        this._builder.get_object('extension_version').set_label(
-            `${this._extensionPreferences.metadata['version-name']}`);
-    }
-});
+    return null;
+}
 
 export default class DockPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
-        const settings = new DockSettings(this);
-        window.add(settings.page);
+        const settings = this.getSettings(
+            'org.gnome.shell.extensions.slipdock');
+        const style = new Gtk.CssProvider();
+        style.load_from_path(`${this.path}/prefs/style.css`);
+        const display = Gdk.Display.get_default();
+        Gtk.StyleContext.add_provider_for_display(
+            display, style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+        this._factories = [];
+        const addPage = (title, iconName, createGroups) => {
+            const rows = new RowFactory(settings);
+            this._factories.push(rows);
+            const page = new Adw.PreferencesPage({
+                title,
+                icon_name: iconName,
+                margin_bottom: BUTTON_BAR_HEIGHT,
+            });
+            createGroups(rows).forEach(group => page.add(group));
+            page.add(this._createResetGroup(window, title, rows));
+            window.add(page);
+        };
+        addPage(__('Visibility'), 'view-reveal-symbolic', rows => this._createVisibility(rows));
+        addPage(__('Position'), 'video-display-symbolic', rows => this._createPosition(rows));
+        addPage(__('Apps'), 'view-app-grid-symbolic', rows => this._createApps(rows));
+        addPage(__('Look'), 'applications-graphics-symbolic', rows => this._createLook(rows));
+        addPage(__('Clicks & Keys'), 'input-mouse-symbolic', rows => this._createInput(rows));
+
+        window.set_default_size(900, 740);
+        window.search_enabled = true;
+        this._addCornerButtons(window);
+
+        window.connect('close-request', () => {
+            this._factories.forEach(rows => rows.destroy());
+            this._factories = null;
+            this._monitorsConfig = null;
+            this._about = null;
+            Gtk.StyleContext.remove_provider_for_display(display, style);
+        });
+    }
+
+    // Visibility --------------------------------------------------------------
+
+    _createVisibility(rows) {
+        const {settings} = rows;
+        rows.keys.push('dock-fixed', 'intellihide', 'autohide');
+        const covering = [0.12, 0.16, 0.76, 0.76];
+        const modes = createChoice([
+            {
+                value: 'always',
+                label: __('Always'),
+                child: createScreenDrawing({window: [0.12, 0.14, 0.76, 0.5]}),
+            },
+            {
+                value: 'dodge',
+                label: __('Dodge windows'),
+                child: createScreenDrawing({window: [0.12, 0.14, 0.5, 0.42]}),
+            },
+            {
+                value: 'autohide',
+                label: __('At the screen edge'),
+                child: createScreenDrawing({dock: 0.4, window: covering}),
+            },
+            {
+                value: 'overview',
+                label: __('Only in the overview'),
+                child: createScreenDrawing({dock: 0, window: covering}),
+            },
+        ], mode => {
+            for (const [key, value] of Object.entries(SHOW_MODES[mode]))
+                settings.set_boolean(key, value);
+        });
+
+        const dodged = rows.choice('intellihide-mode', __('Windows to dodge'), '', [
+            __('All windows'),
+            __('Only focused application\'s windows'),
+            __('Only maximized windows'),
+            __('Always on top'),
+        ]);
+        const edge = new Adw.SwitchRow({
+            title: __('Open at the screen edge'),
+            subtitle: __('While a window covers the place of the dock'),
+        });
+        settings.bind('autohide', edge, 'active', Gio.SettingsBindFlags.DEFAULT);
+
+        const push = rows.toggle('require-pressure-to-show', __('Push to open'),
+            __('Otherwise, it opens as soon as the pointer touches the edge'));
+        const strength = rows.number('pressure-threshold', __('Push strength'),
+            __('Also used where another monitor begins at that edge'), {upper: 100, step: 5});
+        const showDelay = rows.number('show-delay', __('Wait before opening'),
+            __('In milliseconds'), {upper: 1000, step: 50, factor: 1000});
+        rows.needs(showDelay, '!require-pressure-to-show');
+        const edgeGroup = createGroup(__('At the Screen Edge'), [
+            push, strength, showDelay,
+            rows.toggle('autohide-in-fullscreen', __('Enable in fullscreen mode')),
+            rows.toggle('show-dock-urgent-notify', __('Show dock for urgent notifications')),
+        ]);
+        const motionGroup = createGroup(__('Movement'), [
+            rows.number('animation-time', __('Animation duration'),
+                __('In milliseconds. Less is faster.'),
+                {upper: 1000, step: 20, factor: 1000}),
+            rows.number('hide-delay', __('Wait before closing'),
+                __('In milliseconds, after the pointer left the dock'),
+                {upper: 1000, step: 50, factor: 1000}),
+        ]);
+
+        rows.watch(['dock-fixed', 'intellihide', 'autohide'], () => {
+            const isFixed = settings.get_boolean('dock-fixed');
+            const dodges = !isFixed && settings.get_boolean('intellihide');
+            const opens = !isFixed && settings.get_boolean('autohide');
+            modes.select(isFixed && 'always' || dodges && 'dodge' ||
+                opens && 'autohide' || 'overview');
+            dodged.visible = dodges;
+            edge.visible = dodges;
+            edgeGroup.visible = opens;
+            motionGroup.visible = !isFixed;
+        });
+
+        return [
+            createGroup(__('Show the Dock'), [
+                createChoiceRow(__('Show the Dock'), modes), dodged, edge,
+            ]),
+            edgeGroup,
+            motionGroup,
+            createGroup(__('When You Log In'), [
+                rows.toggle('disable-overview-on-startup', __('Show overview on startup'), '',
+                    {isInverted: true}),
+            ]),
+        ];
+    }
+
+    // Position and size -------------------------------------------------------
+
+    _createPosition(rows) {
+        const {settings} = rows;
+        rows.keys.push('dock-position');
+        /* Left is Right in rtl as a setting */
+        const isRtl = Gtk.Widget.get_default_direction() === Gtk.TextDirection.RTL;
+        const sides = [
+            {
+                value: isRtl ? Side.RIGHT : Side.LEFT,
+                label: __('Left'),
+                child: createScreenDrawing({side: 'left'}),
+            },
+            {
+                value: Side.BOTTOM,
+                label: __('Bottom'),
+                child: createScreenDrawing({side: 'bottom'}),
+            },
+            {
+                value: Side.TOP,
+                label: __('Top'),
+                child: createScreenDrawing({side: 'top'}),
+            },
+            {
+                value: isRtl ? Side.LEFT : Side.RIGHT,
+                label: __('Right'),
+                child: createScreenDrawing({side: 'right'}),
+            },
+        ];
+        const position = createChoice(sides, side => settings.set_enum('dock-position', side));
+        rows.watch(['dock-position'], () => position.select(settings.get_enum('dock-position')));
+
+        const {settings: {settings_schema: schema}} = rows;
+        const iconKey = schema.get_key('dash-max-icon-size');
+        return [
+            createGroup(__('Position on screen'), [
+                createChoiceRow(__('Position on screen'), position),
+                this._createMonitorRow(rows),
+                rows.toggle('multi-monitor', __('Show on all monitors')),
+            ]),
+            createGroup(__('Icons'), [
+                rows.slider('dash-max-icon-size', __('Icon size limit'),
+                    __('Smaller if there isn\'t enough space'), {
+                        lower: ICON_SIZES[0],
+                        upper: ICON_SIZES.at(-1),
+                        step: 1,
+                        marks: [iconKey.get_default_value().unpack()],
+                        format: pixels,
+                    }),
+                rows.toggle('icon-size-fixed', __('Fixed icon size'),
+                    __('Scroll to reveal other icons')),
+                rows.slider('preview-size-scale', __('Preview size scale'), '', {
+                    lower: 0,
+                    upper: 1,
+                    step: 0.01,
+                    format: value => value === 0 ? __('Automatic') : percent(value),
+                }),
+            ]),
+            createGroup(__('Length'), [
+                rows.needs(rows.slider('height-fraction', __('Dock size limit'), '', {
+                    lower: 0.33, upper: 1, step: 0.01, marks: [0.9], format: percent,
+                }), '!extend-height'),
+                rows.toggle('extend-height', __('Panel mode'), __('Extend to the screen edge')),
+                rows.needs(rows.toggle('always-center-icons', __('Place icons to the center')),
+                    'extend-height'),
+            ]),
+        ];
+    }
+
+    _createMonitorRow(rows) {
+        const {settings} = rows;
+        rows.keys.push('preferred-monitor', 'preferred-monitor-by-connector');
+        const row = rows.needs(new Adw.ComboRow({title: __('Show the dock on')}), '!multi-monitor');
+        const config = new MonitorsConfig();
+        this._monitorsConfig = config;
+        let monitors = [];
+        let isUpdating = false;
+
+        const update = () => {
+            const index = settings.get_int('preferred-monitor');
+            const connector = settings.get_string('preferred-monitor-by-connector');
+            monitors = config.monitors.filter(m => m.active || m.index === index);
+            isUpdating = true;
+            row.model = Gtk.StringList.new(monitors.map(m => m.isPrimary
+                /* TRANSLATORS: This will be followed by Display Name - Connector. */
+                ? `${__('Primary monitor: ') + m.displayName} - ${m.connector}`
+                /* TRANSLATORS: Followed by monitor index, Display Name - Connector. */
+                : `${__('Secondary monitor ') + (m.index + 1)} - ${m.displayName} - ${m.connector}`));
+            const chosen = monitors.findIndex(m => m.index === index ||
+                (index === -2 && m.connector === connector));
+            const selected = chosen < 0 ? monitors.findIndex(m => m.isPrimary) : chosen;
+            if (selected >= 0)
+                row.selected = selected;
+            isUpdating = false;
+        };
+        config.connect('updated', update);
+        rows.watch(['preferred-monitor', 'preferred-monitor-by-connector'], update);
+        row.connect('notify::selected', () => {
+            const monitor = monitors[row.selected];
+            if (isUpdating || !monitor)
+                return;
+            settings.set_string('preferred-monitor-by-connector', monitor.connector);
+            settings.set_int('preferred-monitor', -2);
+        });
+        return row;
+    }
+
+    // Apps --------------------------------------------------------------------
+
+    _createApps(rows) {
+        const locations = rows.toggle('isolate-locations',
+            __('Isolate volumes, devices and trash windows from file manager'));
+        rows.watch(['show-trash', 'show-mounts'], () => {
+            locations.sensitive = rows.settings.get_boolean('show-trash') ||
+                rows.settings.get_boolean('show-mounts');
+        });
+        const ownCounter = rows.toggle('application-counter-overrides-notifications',
+            __('Application-provided counter overrides the notifications counter'));
+        const badges = rows.expander('show-icons-emblems', __('Show icons emblems'),
+            __('Notification counters and progress bars on the icons'), [
+                rows.toggle('show-icons-notifications-counter',
+                    __('Show the number of unread notifications')),
+                ownCounter,
+            ]);
+        rows.watch(['show-icons-emblems', 'show-icons-notifications-counter'], () => {
+            ownCounter.sensitive = rows.settings.get_boolean('show-icons-emblems') &&
+                rows.settings.get_boolean('show-icons-notifications-counter');
+        });
+
+        return [
+            createGroup(__('In the Dock'), [
+                rows.toggle('show-favorites', __('Show pinned applications')),
+                rows.toggle('show-running', __('Show running applications')),
+                rows.expander('show-show-apps-button', __('Show Applications icon'), '', [
+                    rows.toggle('show-apps-at-top', __('Move at beginning of the dock')),
+                    rows.toggle('show-apps-always-in-the-edge',
+                        __('Keep it at the edge in panel mode')),
+                ]),
+                rows.toggle('show-trash', __('Show trash can')),
+                rows.expander('show-mounts', __('Show volumes and devices'), '', [
+                    rows.toggle('show-mounts-only-mounted', __('Only if mounted')),
+                    rows.toggle('show-mounts-network', __('Include network volumes')),
+                ]),
+                locations,
+            ]),
+            createGroup(__('Windows'), [
+                rows.toggle('show-windows-preview', __('Show open windows\' previews')),
+                rows.toggle('default-windows-preview-to-open',
+                    __('Open the previews with the menu'),
+                    __('Without choosing “All Windows” first')),
+                this._createIsolationRow(rows),
+                rows.toggle('isolate-monitors', __('Isolate monitors'),
+                    __('Only show windows of the same monitor')),
+                rows.toggle('workspace-agnostic-urgent-windows',
+                    __('Show urgent windows despite current workspace')),
+            ]),
+            createGroup(__('Icons'), [
+                badges,
+                rows.toggle('dance-urgent-applications', __('Wiggle urgent applications')),
+                rows.toggle('scroll-to-focused-application',
+                    __('Keep the focused application always visible in the dash')),
+                rows.toggle('hide-tooltip', __('Hide application tooltip')),
+            ]),
+        ];
+    }
+
+    // Follows a setting of GNOME, unless it is changed here.
+    _createIsolationRow(rows) {
+        const {settings} = rows;
+        rows.keys.push('isolate-workspaces');
+        const gnome = new Gio.Settings({schema_id: 'org.gnome.shell.app-switcher'});
+        const isOwn = () => settings.get_user_value('isolate-workspaces') !== null;
+        const getGnome = () => gnome.get_boolean('current-workspace-only');
+        const row = new Adw.SwitchRow({title: __('Isolate workspaces')});
+        let isUpdating = false;
+        const update = () => {
+            isUpdating = true;
+            row.active = isOwn() ? settings.get_boolean('isolate-workspaces') : getGnome();
+            row.subtitle = isOwn()
+                ? __('Only show windows of the current workspace')
+                : __('Follows GNOME Multitasking\'s Application Switching setting.');
+            isUpdating = false;
+        };
+        row.connect('notify::active', () => {
+            if (isUpdating)
+                return;
+            if (row.active === getGnome())
+                settings.reset('isolate-workspaces');
+            else
+                settings.set_boolean('isolate-workspaces', row.active);
+        });
+        rows.watch(['isolate-workspaces'], update);
+        gnome.connect('changed::current-workspace-only', update);
+        // Keeps it alive as long as the row.
+        row.gnomeSettings = gnome;
+        return row;
+    }
+
+    // Look --------------------------------------------------------------------
+
+    _createLook(rows) {
+        const {settings} = rows;
+        const dots = rows.expander('custom-theme-customize-running-dots',
+            __('Customize indicator style'), '', [
+                rows.color('custom-theme-running-dots-color', __('Color')),
+                rows.color('custom-theme-running-dots-border-color', __('Border color')),
+                rows.number('custom-theme-running-dots-border-width', __('Border width'), '',
+                    {upper: 10}),
+            ]);
+        const dominant = rows.toggle('running-indicator-dominant-color',
+            __('Use dominant color'), __('The main color of each icon'));
+        rows.watch(['running-indicator-style'], () => {
+            const hasStyle = settings.get_enum('running-indicator-style') !== 0;
+            dots.sensitive = hasStyle;
+            dominant.sensitive = hasStyle;
+        });
+
+        const fixed = rows.slider('background-opacity', __('Opacity'), '',
+            {lower: 0, upper: 1, step: 0.01, format: percent});
+        const alphas = rows.expander('customize-alphas',
+            __('Customize minimum and maximum opacity values'), '', [
+                rows.slider('min-alpha', __('Minimum opacity'), '',
+                    {lower: 0, upper: 1, step: 0.01, format: percent}),
+                rows.slider('max-alpha', __('Maximum opacity'), '',
+                    {lower: 0, upper: 1, step: 0.01, format: percent}),
+            ]);
+        rows.watch(['transparency-mode'], () => {
+            const mode = settings.get_enum('transparency-mode');
+            fixed.visible = mode === TransparencyMode.FIXED;
+            alphas.visible = mode === TransparencyMode.DYNAMIC;
+        });
+
+        const background = createGroup(__('Background'), [
+            rows.expander('custom-background-color', __('Customize the dash color'), '', [
+                rows.color('background-color', __('Color')),
+            ]),
+            rows.choice('transparency-mode', __('Customize opacity'),
+                __('Dynamic changes it when windows are close'),
+                [__('Default'), __('Fixed'), __('Dynamic')],
+                [TransparencyMode.DEFAULT, TransparencyMode.FIXED, TransparencyMode.DYNAMIC]),
+            fixed,
+            alphas,
+        ]);
+        const corners = rows.toggle('force-straight-corner', __('Force straight corner'));
+        rows.needs(corners, '!apply-custom-theme');
+        rows.needs(background, '!apply-custom-theme');
+
+        return [
+            createGroup(__('Shape'), [
+                rows.toggle('highlight-line', __('Highlight line'),
+                    __('A fine bright edge that lights up near the pointer')),
+                rows.toggle('custom-theme-shrink', __('Shrink the dash'),
+                    __('Save space reducing padding and border radius.')),
+                corners,
+                rows.toggle('apply-custom-theme', __('Use built-in theme'),
+                    __('Looks like the default GNOME theme, with its own background')),
+            ]),
+            background,
+            createGroup(__('Open Windows'), [
+                rows.choice('running-indicator-style',
+                    __('Customize windows counter indicators'), '', [
+                        __('Default'), __('Dots'), __('Squares'), __('Dashes'),
+                        __('Segmented'), __('Solid'), 'Ciliora', 'Metro',
+                        __('Binary'), __('Dot'),
+                    ]),
+                dominant,
+                dots,
+                rows.expander('unity-backlit-items',
+                    __('Enable Unity7 like glossy backlit items'), '', [
+                        rows.toggle('apply-glossy-effect', __('Apply glossy effect.')),
+                    ]),
+            ]),
+        ];
+    }
+
+    // Clicks and keys ---------------------------------------------------------
+
+    _createInput(rows) {
+        const {settings} = rows;
+        const actions = [
+            __('Raise window'), __('Minimize window'), __('Launch new instance'),
+            __('Cycle through windows'), __('Minimize or overview'), __('Show window previews'),
+            __('Minimize or show previews'), __('Focus or show previews'),
+            __('Focus or app spread'), __('Focus, minimize or show previews'),
+            __('Focus, minimize or app spread'), __('Quit'),
+        ];
+        const scroll = rows.choice('scroll-action', __('Scroll action'), '',
+            [__('Do nothing'), __('Cycle through windows'), __('Switch workspace')]);
+        rows.watch(['icon-size-fixed'], () => {
+            scroll.subtitle = settings.get_boolean('icon-size-fixed')
+                ? __('Won\'t work over icons because \'Fixed icon size\' is enabled.')
+                : __('Behaviour when scrolling on the icon of an application.');
+        });
+
+        rows.keys.push('shortcut', 'shortcut-text');
+        const shortcut = new Adw.EntryRow({
+            title: __('Shortcut for the options above'),
+            show_apply_button: true,
+        });
+        rows.watch(['shortcut-text'], () => {
+            shortcut.text = settings.get_string('shortcut-text');
+        });
+        shortcut.connect('apply', () => {
+            const [ok, key, mods] = Gtk.accelerator_parse(shortcut.text);
+            const isValid = ok && Gtk.accelerator_valid(key, mods);
+            settings.set_string('shortcut-text', shortcut.text);
+            settings.set_strv('shortcut', isValid ? [Gtk.accelerator_name(key, mods)] : []);
+        });
+
+        return [
+            createGroup(__('Click on a Running Application'), [
+                // Quitting isn't offered here, as it is too easy to click by mistake.
+                rows.choice('click-action', __('Click action'), '', actions.slice(0, -1)),
+                rows.choice('shift-click-action', __('Shift+Click action'), '', actions),
+                rows.choice('middle-click-action', __('Middle-Click action'), '', actions),
+                rows.choice('shift-middle-click-action', __('Shift+Middle-Click action'), '',
+                    actions),
+            ], __('When set to minimize, double clicking minimizes all the windows of the application.')),
+            createGroup(__('Mouse Wheel'), [scroll]),
+            createGroup(__('Keyboard'), [
+                rows.expander('hot-keys', __('Use keyboard shortcuts to activate apps'),
+                    __('Super+(0-9), also together with Shift and Ctrl'), [
+                        rows.toggle('hotkeys-overlay', __('Number overlay'),
+                            __('Temporarily show the application numbers over the icons, ' +
+                                'corresponding to the shortcut.')),
+                        rows.toggle('hotkeys-show-dock', __('Show the dock if it is hidden')),
+                        shortcut,
+                        rows.number('shortcut-timeout', __('Hide timeout (s)'), '',
+                            {upper: 10, step: 0.25, digits: 2}),
+                    ]),
+            ]),
+        ];
+    }
+
+    // Around the pages --------------------------------------------------------
+
+    _createResetGroup(window, title, rows) {
+        const button = new Gtk.Button({
+            label: __('Reset to defaults'),
+            halign: Gtk.Align.CENTER,
+            css_classes: ['pill'],
+        });
+        button.connect('clicked', () => {
+            const undo = rows.reset();
+            const toast = new Adw.Toast({
+                title: __('“%s” is back to its defaults').format(title),
+                button_label: __('Undo'),
+            });
+            toast.connect('button-clicked', undo);
+            window.add_toast(toast);
+        });
+        const group = new Adw.PreferencesGroup();
+        group.add(button);
+        return group;
+    }
+
+    // In the corner, on top of the window's content.
+    _addCornerButtons(window) {
+        const icons = [createBugIcon(), createHeartIcon(), createInfoIcon()];
+        const buttons = createGlowButtons([
+            {
+                icon: icons[0],
+                label: __('Suggestions / Bug reports'),
+                onClicked: () => openUri(window, getIssuesUri(this.metadata)),
+            },
+            {
+                icon: icons[1],
+                label: __('Support my work'),
+                onClicked: () => openUri(window, SUPPORT_URI),
+            },
+            {
+                icon: icons[2],
+                label: __('About'),
+                onClicked: () => this._showAbout(window),
+            },
+        ]);
+        buttons.set({
+            halign: Gtk.Align.END,
+            valign: Gtk.Align.END,
+            margin_end: BUTTON_MARGIN,
+            margin_bottom: BUTTON_MARGIN,
+        });
+        const overlay = new Gtk.Overlay();
+        const {content} = window;
+        window.content = overlay;
+        overlay.child = content;
+        overlay.add_overlay(buttons);
+        lightIcons(window, icons);
+
+        // In a narrow window, the pages are chosen in a bar at the bottom.
+        const bar = findWidget(content, Adw.ViewSwitcherBar);
+        const update = () => {
+            buttons.margin_bottom = BUTTON_MARGIN + (bar?.reveal ? BUTTON_BAR_HEIGHT : 0);
+        };
+        bar?.connect('notify::reveal', update);
+        update();
+    }
+
+    _showAbout(window) {
+        if (!this._about) {
+            this._about = showAboutWindow(window, this);
+            this._about.connect('close-request', () => {
+                this._about = null;
+                return false;
+            });
+        }
+        this._about.present();
     }
 }
