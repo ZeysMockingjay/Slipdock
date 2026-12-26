@@ -154,7 +154,7 @@
     <key type="b" name="highlight-line">
       <default>true</default>
       <summary>Highlight line</summary>
-      <description>A fine bright line on the edge of the dock, which lights up near the pointer.</description>
+      <description>A soft line on the edge of the dock, which lights up near the pointer.</description>
     </key>
     <key type="b" name="autohide-in-fullscreen">
       <default>false</default>

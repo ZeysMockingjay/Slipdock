@@ -11,7 +11,7 @@ Slipdock is an independent project, so please don't report its bugs to Dash to D
 - The dock opens as soon as the pointer touches the screen edge. Pushing against the edge is still available as an option.
 - A shorter, curved animation that turns around at once when you change your mind
 - Auto-hide that keeps working after an error
-- A fine highlight line that lights up near the pointer
+- A soft highlight line that lights up near the pointer
 - All settings of Dash to Dock, sorted into five pages
 
 This is early work.

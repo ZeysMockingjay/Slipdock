@@ -12,8 +12,9 @@ import {easeTowards, edgePath, strokeRimLight, WHITE} from './drawing.js';
 import {PointerWatch} from './pointerWatch.js';
 
 // The line is always there, but faint.
-const LINE_OPACITY = 0.16;
-const LIGHT_STRENGTH = 0.75;
+const LINE_WIDTH = 2;
+const LINE_OPACITY = 0.07;
+const LIGHT_STRENGTH = 0.3;
 // How far the light goes along the edge, relative to the thickness of the dock.
 const LIGHT_REACH = 3;
 
@@ -24,7 +25,7 @@ function prefersReducedMotion() {
 }
 
 /**
- * A fine line on the edge of the dock, with a light that follows the pointer.
+ * A soft line on the edge of the dock, with a light that follows the pointer.
  * It only looks for the pointer while the dock can be seen.
  */
 export class Highlight {
@@ -135,7 +136,8 @@ export class Highlight {
     _draw() {
         const cr = this.actor.get_context();
         const [width, height] = this.actor.get_surface_size();
-        const lineWidth = St.ThemeContext.get_for_stage(global.stage).scaleFactor;
+        const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
+        const lineWidth = LINE_WIDTH * scaleFactor;
         // Panels and straight corners have none on some sides.
         const themeNode = this._background.get_theme_node();
         const radius = Math.min(
