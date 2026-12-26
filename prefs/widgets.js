@@ -1,16 +1,19 @@
 // Parts of the settings, and controls that show what a setting does.
+import Cairo from 'cairo';
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
-import {roundedRectangle} from '../drawing.js';
+import {edgePath, roundedRectangle, WHITE} from '../drawing.js';
 
 const DRAWING_WIDTH = 54;
 const DRAWING_HEIGHT = 36;
 // The dock follows a slider with this delay, as it is built anew for some.
 const SLIDER_DELAY_MS = 150;
+// For those that only change how it is drawn.
+const LIVE_DELAY_MS = 40;
 
 const {DEFAULT, GET, INVERT_BOOLEAN} = Gio.SettingsBindFlags;
 
@@ -53,6 +56,33 @@ export function createScreenDrawing({side = 'bottom', dock = 1, window = null}) 
             setOpacity(dock);
             roundedRectangle(cr, x, y, dockWidth, dockHeight, 2.5);
             cr.fill();
+        }
+        cr.$dispose();
+    });
+    return area;
+}
+
+// Small dock with a highlight line, exaggerated to be seen at this size.
+export function createLineDrawing({thickness = 0, strength = 0}) {
+    const area = new Gtk.DrawingArea({
+        content_width: DRAWING_WIDTH,
+        content_height: DRAWING_HEIGHT,
+        halign: Gtk.Align.CENTER,
+        valign: Gtk.Align.CENTER,
+        accessible_role: Gtk.AccessibleRole.PRESENTATION,
+    });
+    area.set_draw_func((_area, cr, width, height) => {
+        const box = [2, 6, width - 4, height - 12, 9];
+        const dock = new Cairo.LinearGradient(0, 6, 0, height - 6);
+        dock.addColorStopRGBA(0, 0.27, 0.27, 0.32, 1);
+        dock.addColorStopRGBA(1, 0.2, 0.2, 0.24, 1);
+        roundedRectangle(cr, ...box);
+        cr.setSource(dock);
+        cr.fill();
+        if (strength) {
+            edgePath(cr, ...box, thickness * 1.5);
+            cr.setSourceRGBA(...WHITE, Math.min(1, strength * 5));
+            cr.stroke();
         }
         cr.$dispose();
     });
@@ -141,6 +171,16 @@ export function createGlowButtons(buttons) {
         row.append(button);
     }
     return row;
+}
+
+// Let the mouse wheel scroll the page instead of changing what it passes.
+function ignoreWheel(widget) {
+    const controllers = widget.observe_controllers();
+    for (let i = controllers.get_n_items() - 1; i >= 0; i--) {
+        const controller = controllers.get_item(i);
+        if (controller instanceof Gtk.EventControllerScroll)
+            controller.propagation_phase = Gtk.PropagationPhase.NONE;
+    }
 }
 
 export function openUri(window, uri) {
@@ -267,8 +307,9 @@ export class RowFactory {
         return row;
     }
 
-    // `format` turns a value into its label.
-    slider(key, title, subtitle, {lower, upper, step, marks = [], format}) {
+    // `format` turns a value into its label. The dock follows a live slider at once.
+    slider(key, title, subtitle,
+        {lower, upper, step, marks = [], format, isLive = false}) {
         this.keys.push(key);
         const isInteger = this.settings.get_value(key).get_type_string() === 'i';
         const get = () =>
@@ -283,6 +324,7 @@ export class RowFactory {
             width_request: 260,
             valign: Gtk.Align.CENTER,
         });
+        ignoreWheel(scale);
         scale.set_format_value_func((_scale, value) => format(value));
         marks.forEach(mark => scale.add_mark(mark, Gtk.PositionType.BOTTOM, null));
         scale.update_property([Gtk.AccessibleProperty.LABEL], [title]);
@@ -292,14 +334,17 @@ export class RowFactory {
         });
         scale.connect('value-changed', () => {
             if (scale.get_value() !== get())
-                this._saveSoon(key, isInteger, () => scale.get_value());
+                this._saveSoon(key, isInteger, () => scale.get_value(), isLive);
         });
         const row = new Adw.ActionRow({title, subtitle});
         row.add_suffix(scale);
         return row;
     }
 
-    _saveSoon(key, isInteger, getValue) {
+    _saveSoon(key, isInteger, getValue, isLive) {
+        // That one will save the latest value.
+        if (isLive && this._pending.has(key))
+            return;
         this._pending.get(key)?.cancel();
         const cancel = () => {
             GLib.Source.remove(id);
@@ -312,7 +357,8 @@ export class RowFactory {
             else
                 this.settings.set_double(key, getValue());
         };
-        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SLIDER_DELAY_MS, () => {
+        const delay = isLive ? LIVE_DELAY_MS : SLIDER_DELAY_MS;
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
             save();
             return GLib.SOURCE_REMOVE;
         });

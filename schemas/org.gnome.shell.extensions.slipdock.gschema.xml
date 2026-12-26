@@ -33,10 +33,6 @@
     <value value='2' nick='MAXIMIZED_WINDOWS'/>
     <value value='3' nick='ALWAYS_ON_TOP'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.slipdock.highlight-style'>
-    <value value='0' nick='SOFT'/>
-    <value value='1' nick='FINE'/>
-  </enum>
   <enum id='org.gnome.shell.extensions.slipdock.transparency-mode'>
     <value value='0' nick='DEFAULT'/>
     <value value='1' nick='FIXED'/>
@@ -61,7 +57,7 @@
       <description>Dock is shown on the Left, Right, Top or Bottom side of the screen.</description>
     </key>
     <key type="d" name="animation-time">
-      <default>0.16</default>
+      <default>0.2</default>
       <summary>Animation time</summary>
       <description>Sets the time duration of the autohide effect.</description>
     </key>
@@ -71,8 +67,8 @@
       <description>Sets the delay after the mouse reaches the screen border before showing the dock.</description>
     </key>
     <key type="d" name="hide-delay">
-      <default>0.1</default>
-      <summary>Show delay</summary>
+      <default>1</default>
+      <summary>Hide delay</summary>
       <description>Sets the delay after the mouse left the dock before hiding it.</description>
     </key>
     <key type="b" name="disable-overview-on-startup">
@@ -155,20 +151,39 @@
       <summary>Pressure threshold</summary>
       <description>Sets how much pressure is needed to show the dash.</description>
     </key>
-    <key type="b" name="highlight-line">
-      <default>true</default>
-      <summary>Highlight line</summary>
-      <description>A line on the edge of the dock.</description>
+    <key type="b" name="welcome-shown">
+      <default>false</default>
+      <summary>Whether the welcome guide was shown</summary>
+      <description>It opens by itself only once.</description>
     </key>
-    <key name="highlight-style" enum="org.gnome.shell.extensions.slipdock.highlight-style">
-      <default>'SOFT'</default>
-      <summary>Highlight line style</summary>
-      <description>A soft, wider line or a fine, brighter one.</description>
+    <key type="i" name="highlight-thickness">
+      <range min="1" max="8"/>
+      <default>2</default>
+      <summary>Thickness of the highlight line</summary>
+      <description>Width of the line on the edge of the dock in pixels.</description>
+    </key>
+    <key type="d" name="highlight-strength">
+      <range min="0" max="1"/>
+      <default>0.07</default>
+      <summary>Strength of the highlight line</summary>
+      <description>How bright the line on the edge of the dock is, or 0 for none.</description>
     </key>
     <key type="b" name="highlight-follows-pointer">
-      <default>false</default>
+      <default>true</default>
       <summary>Light up the highlight line near the pointer</summary>
       <description>The highlight line gets brighter where the pointer is.</description>
+    </key>
+    <key type="d" name="highlight-light-strength">
+      <range min="0.05" max="1"/>
+      <default>0.3</default>
+      <summary>Strength of the light near the pointer</summary>
+      <description>How bright the highlight line gets where the pointer is.</description>
+    </key>
+    <key type="d" name="highlight-light-size">
+      <range min="0.3" max="2"/>
+      <default>1</default>
+      <summary>Size of the light near the pointer</summary>
+      <description>How far the light goes along the line, compared to the normal size.</description>
     </key>
     <key type="b" name="autohide-in-fullscreen">
       <default>false</default>

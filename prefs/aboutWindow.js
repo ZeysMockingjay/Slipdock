@@ -2,7 +2,7 @@ import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import {gettext as __} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {createBugIcon, createHeartIcon} from './glowIcons.js';
+import {createBugIcon, createHeartIcon, createInfoIcon} from './glowIcons.js';
 import {createLogo} from './logo.js';
 import {lightIcons} from './pointerLight.js';
 import {openUri} from './widgets.js';
@@ -11,21 +11,26 @@ export const SUPPORT_URI = 'https://buymeacoffee.com/MaximilianRosenbaum';
 export const getIssuesUri = metadata => `${metadata.url}/issues`;
 const ORIGINAL_URI = 'https://github.com/ubuntu/dash-to-dock';
 
-// List row that opens a web page.
-function createLinkRow(window, icon, title, subtitle, uri) {
+function createRow(icon, title, subtitle, suffixIcon, onActivated) {
     icon.add_css_class('about-badge');
     const row = new Adw.ActionRow({title, subtitle, activatable: true});
     row.add_prefix(icon);
     row.add_suffix(new Gtk.Image({
-        icon_name: 'adw-external-link-symbolic',
+        icon_name: suffixIcon,
         accessible_role: Gtk.AccessibleRole.PRESENTATION,
     }));
-    row.connect('activated', () => openUri(window, uri));
+    row.connect('activated', onActivated);
     return row;
 }
 
+// List row that opens a web page.
+function createLinkRow(window, icon, title, subtitle, uri) {
+    return createRow(
+        icon, title, subtitle, 'adw-external-link-symbolic', () => openUri(window, uri));
+}
+
 // Show version, credits and links, laid out like GNOME's own About dialogs.
-export function showAboutWindow(parent, {metadata}) {
+export function showAboutWindow(parent, {metadata}, onWelcome) {
     const view = new Adw.ToolbarView();
     view.add_top_bar(new Adw.HeaderBar({show_title: false}));
     const window = new Adw.Window({
@@ -74,7 +79,7 @@ export function showAboutWindow(parent, {metadata}) {
         margin_top: 18,
     }));
 
-    const icons = [createBugIcon(), createHeartIcon()];
+    const icons = [createBugIcon(), createHeartIcon(), createInfoIcon()];
     const links = new Gtk.ListBox({
         selection_mode: Gtk.SelectionMode.NONE,
         margin_top: 24,
@@ -87,6 +92,12 @@ export function showAboutWindow(parent, {metadata}) {
         window, icons[1], __('Buy Me a Coffee'),
         __('Built in my free time, fuelled by coffee'),
         SUPPORT_URI));
+    links.append(createRow(
+        icons[2], __('Welcome Guide'), __('How to switch to this dock'), 'go-next-symbolic',
+        () => {
+            window.close();
+            onWelcome();
+        }));
     content.append(links);
     content.append(new Gtk.Label({
         label: __('Free software under the GNU GPL, version 2 or later.\n' +

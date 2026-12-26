@@ -5,3 +5,4 @@ appIconIndicators.js
 appIconsDecorator.js
 locations.js
 prefs/aboutWindow.js
+prefs/welcome.js

@@ -11,10 +11,9 @@ import {
 import {easeTowards, edgePath, strokeRimLight, WHITE} from './drawing.js';
 import {PointerWatch} from './pointerWatch.js';
 
-// In the order of the setting: soft and fine.
-const STYLES = [
-    {lineWidth: 2, opacity: 0.07, lightStrength: 0.3},
-    {lineWidth: 1, opacity: 0.16, lightStrength: 0.75},
+const SETTINGS = [
+    'highlight-thickness', 'highlight-strength', 'highlight-follows-pointer',
+    'highlight-light-strength', 'highlight-light-size',
 ];
 // How far the light goes along the edge, relative to the thickness of the dock.
 const LIGHT_REACH = 3;
@@ -58,7 +57,7 @@ export class Highlight {
         });
 
         this._signalsHandler = new Utils.GlobalSignalsHandler();
-        for (const key of ['highlight-line', 'highlight-style', 'highlight-follows-pointer']) {
+        for (const key of SETTINGS) {
             this._signalsHandler.add(Docking.DockManager.settings, `changed::${key}`, () => {
                 this._update();
                 this.actor.queue_repaint();
@@ -89,7 +88,8 @@ export class Highlight {
 
     _update() {
         const {settings} = Docking.DockManager;
-        this.actor.visible = settings.highlightLine;
+        this.actor.visible =
+            settings.highlightStrength > 0 || settings.highlightFollowsPointer;
         const isLit = settings.highlightFollowsPointer && this.actor.mapped &&
             this._dock.dockState !== Docking.State.HIDDEN;
         if (isLit) {
@@ -108,7 +108,8 @@ export class Highlight {
     }
 
     get _reach() {
-        return Math.min(this.actor.width, this.actor.height) * LIGHT_REACH;
+        return Math.min(this.actor.width, this.actor.height) * LIGHT_REACH *
+            Docking.DockManager.settings.highlightLightSize;
     }
 
     _setPointer(stageX, stageY) {
@@ -142,8 +143,7 @@ export class Highlight {
         const [width, height] = this.actor.get_surface_size();
         const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
         const {settings} = Docking.DockManager;
-        const style = STYLES[settings.highlightStyle];
-        const lineWidth = style.lineWidth * scaleFactor;
+        const lineWidth = settings.highlightThickness * scaleFactor;
         // Panels and straight corners have none on some sides.
         const themeNode = this._background.get_theme_node();
         const radius = Math.min(
@@ -158,10 +158,12 @@ export class Highlight {
                 .map(inner => side === inner ? 0 : out);
         edgePath(cr, -left, -top, width + left + right, height + top + bottom,
             radius, lineWidth);
-        cr.setSourceRGBA(...WHITE, style.opacity);
+        cr.setSourceRGBA(...WHITE, settings.highlightStrength);
         cr.strokePreserve();
-        if (this._light)
-            strokeRimLight(cr, WHITE, this._light, this._reach, style.lightStrength);
+        if (this._light) {
+            strokeRimLight(
+                cr, WHITE, this._light, this._reach, settings.highlightLightStrength);
+        }
         cr.$dispose();
     }
 }

@@ -67,9 +67,8 @@ const POINTER_CHECK_INTERVAL = 100;
 const POINTER_REST_TIME = 1000;
 const MOUSE_BUTTONS = Clutter.ModifierType.BUTTON1_MASK |
     Clutter.ModifierType.BUTTON2_MASK | Clutter.ModifierType.BUTTON3_MASK;
-// Opening starts fast and lands softly; closing speeds up and slows down.
-const OPEN_CURVE = Clutter.AnimationMode.EASE_OUT_CUBIC;
-const CLOSE_CURVE = Clutter.AnimationMode.EASE_IN_OUT_QUAD;
+// Speeds up at the start and slows down at the end, in both directions.
+const SLIDE_CURVE = Clutter.AnimationMode.EASE_IN_OUT_CUBIC;
 // A dock that turns around halfway has less way to go, but shouldn't jump.
 const MIN_WAY = 0.4;
 const ICON_ANIMATOR_DURATION = 3000;
@@ -882,8 +881,9 @@ const DockedDash = GObject.registerClass({
         } else if (this.intellihideEnabled) {
             if (!this.dash.requiresVisibility && this._intellihide.getOverlapStatus()) {
                 this._ignoreHover = false;
-                // Do not hide if autohide is enabled and mouse is hover
-                if (!this._box.hover || !this.autohideEnabled)
+                // Do not hide if autohide is enabled and mouse is hover, or was
+                // until a moment ago
+                if (!this.autohideEnabled || (!this._box.hover && !this._hideTimeoutId))
                     this._animateOut(settings.animationTime);
             } else {
                 this._ignoreHover = true;
@@ -894,7 +894,7 @@ const DockedDash = GObject.registerClass({
 
             if (this._box.hover || this.dash.requiresVisibility)
                 this._animateIn(settings.animationTime);
-            else
+            else if (!this._hideTimeoutId)
                 this._animateOut(settings.animationTime);
         } else {
             this._animateOut(settings.animationTime);
@@ -989,6 +989,7 @@ const DockedDash = GObject.registerClass({
         const way = Math.abs(target - this._slider.slideX);
         this._slider.ease_property('slide-x', target, {
             duration: time * 1000 * Math.max(way, MIN_WAY),
+            mode: SLIDE_CURVE,
             ...params,
         });
     }
@@ -1003,7 +1004,6 @@ const DockedDash = GObject.registerClass({
         this.dash.iconAnimator.start();
 
         this._slideTo(1, time, {
-            mode: OPEN_CURVE,
             onComplete: () => {
                 this.dockState = State.SHOWN;
                 // Remove barrier so that mouse pointer is released and can
@@ -1034,7 +1034,6 @@ const DockedDash = GObject.registerClass({
         this._updateBarrier();
 
         this._slideTo(0, this.opacity > 0 ? time : 0, {
-            mode: CLOSE_CURVE,
             onComplete: () => {
                 this.dockState = State.HIDDEN;
                 this.dash.iconAnimator.pause();

@@ -9,9 +9,10 @@ Slipdock is an independent project, so please don't report its bugs to Dash to D
 ## What it is for
 
 - The dock opens as soon as the pointer touches the screen edge. Pushing against the edge is still available as an option.
-- A shorter, curved animation that turns around at once when you change your mind
+- It stays open for a second after you leave it, or for as long as you like
+- A smooth animation that speeds up and slows down, and turns around at once when you change your mind
 - Auto-hide that keeps working after an error
-- A subtle highlight line around the dock, which can also light up near the pointer
+- A subtle highlight line around the dock. It lights up near the pointer, which you can turn off, and you choose its thickness and strength.
 - All settings of Dash to Dock, sorted into five pages
 
 This is early work.
@@ -25,7 +26,13 @@ git clone https://github.com/ZeysMockingjay/Slipdock.git
 make -C Slipdock install
 ```
 
-Log out and back in, turn off Dash to Dock or Ubuntu Dock, then turn on **Slipdock** in the Extensions app. Run only one dock at a time. Slipdock keeps its own settings, so your Dash to Dock settings stay as they are.
+Log out and back in. Then use the Extensions app or Extension Manager:
+
+| 1. Turn off Ubuntu Dock | 2. Turn on Slipdock |
+|---|---|
+| ![The switch of Ubuntu Dock is turned off](docs/turn-off-ubuntu-dock.png) | ![The switch of Slipdock is turned on](docs/turn-on-slipdock.png) |
+
+If you use Dash to Dock, turn that off as well. A short guide opens the first time and shows the same steps. Slipdock keeps its own settings, so your Dash to Dock settings stay as they are.
 
 ## Bugs and ideas
 

@@ -17,8 +17,10 @@ import {getIssuesUri, showAboutWindow, SUPPORT_URI} from './prefs/aboutWindow.js
 import {createBugIcon, createHeartIcon, createInfoIcon} from './prefs/glowIcons.js';
 import {MonitorsConfig} from './prefs/monitors.js';
 import {lightIcons} from './prefs/pointerLight.js';
+import {showWelcome} from './prefs/welcome.js';
 import {
-    createChoice, createGlowButtons, createScreenDrawing, openUri, RowFactory,
+    createChoice, createGlowButtons, createLineDrawing, createScreenDrawing, openUri,
+    RowFactory,
 } from './prefs/widgets.js';
 
 const ICON_SIZES = [16, 24, 32, 48, 64, 96, 128];
@@ -36,6 +38,13 @@ const SHOW_MODES = {
     dodge: {'dock-fixed': false, 'intellihide': true, 'autohide': true},
     autohide: {'dock-fixed': false, 'intellihide': false, 'autohide': true},
     overview: {'dock-fixed': false, 'intellihide': false, 'autohide': false},
+};
+
+// Looks of the highlight line, which can be changed further.
+const LINE_STYLES = {
+    none: {strength: 0},
+    soft: {thickness: 2, strength: 0.07, lightStrength: 0.3},
+    fine: {thickness: 1, strength: 0.16, lightStrength: 0.75},
 };
 
 const percent = value => `${Math.round(value * 100)} %`;
@@ -95,6 +104,15 @@ export default class DockPreferences extends ExtensionPreferences {
         window.set_default_size(900, 740);
         window.search_enabled = true;
         this._addCornerButtons(window);
+        // Once, and only when there is a window to be in front of.
+        if (!settings.get_boolean('welcome-shown')) {
+            window.connect('map', () => {
+                if (settings.get_boolean('welcome-shown'))
+                    return;
+                settings.set_boolean('welcome-shown', true);
+                showWelcome(window, this);
+            });
+        }
 
         window.connect('close-request', () => {
             this._factories.forEach(rows => rows.destroy());
@@ -162,12 +180,12 @@ export default class DockPreferences extends ExtensionPreferences {
             rows.toggle('show-dock-urgent-notify', __('Show dock for urgent notifications')),
         ]);
         const motionGroup = createGroup(__('Movement'), [
+            rows.number('hide-delay', __('Stay open'),
+                __('In seconds, after the pointer left the dock'),
+                {upper: 5, step: 0.1, digits: 1}),
             rows.number('animation-time', __('Animation duration'),
                 __('In milliseconds. Less is faster.'),
                 {upper: 1000, step: 20, factor: 1000}),
-            rows.number('hide-delay', __('Wait before closing'),
-                __('In milliseconds, after the pointer left the dock'),
-                {upper: 1000, step: 50, factor: 1000}),
         ]);
 
         rows.watch(['dock-fixed', 'intellihide', 'autohide'], () => {
@@ -443,14 +461,8 @@ export default class DockPreferences extends ExtensionPreferences {
         rows.needs(background, '!apply-custom-theme');
 
         return [
+            this._createHighlight(rows),
             createGroup(__('Shape'), [
-                rows.expander('highlight-line', __('Highlight line'),
-                    __('A subtle bright edge around the dock'), [
-                        rows.choice('highlight-style', __('Line style'), '',
-                            [__('Soft'), __('Fine')]),
-                        rows.toggle('highlight-follows-pointer',
-                            __('Light up near the pointer')),
-                    ]),
                 rows.toggle('custom-theme-shrink', __('Shrink the dash'),
                     __('Save space reducing padding and border radius.')),
                 corners,
@@ -473,6 +485,48 @@ export default class DockPreferences extends ExtensionPreferences {
                     ]),
             ]),
         ];
+    }
+
+    _createHighlight(rows) {
+        const {settings} = rows;
+        const styles = createChoice([
+            ['none', __('None')], ['soft', __('Soft')], ['fine', __('Fine')],
+        ].map(([value, label]) => ({
+            value, label, child: createLineDrawing(LINE_STYLES[value]),
+        })), style => {
+            const {thickness, strength, lightStrength} = LINE_STYLES[style];
+            settings.set_double('highlight-strength', strength);
+            if (thickness) {
+                settings.set_int('highlight-thickness', thickness);
+                settings.set_double('highlight-light-strength', lightStrength);
+            }
+        });
+        // None of the buttons if the line was changed by hand.
+        rows.watch(['highlight-thickness', 'highlight-strength'], () => {
+            const thickness = settings.get_int('highlight-thickness');
+            const strength = settings.get_double('highlight-strength');
+            styles.select(Object.keys(LINE_STYLES).find(name => {
+                const style = LINE_STYLES[name];
+                return Math.abs(style.strength - strength) < 0.005 &&
+                    (style.thickness ?? thickness) === thickness;
+            }));
+        });
+
+        const share = {lower: 0, upper: 1, step: 0.01, format: percent, isLive: true};
+        const lightRows = [
+            rows.slider('highlight-light-strength', __('Strength of the light'), '',
+                {...share, lower: 0.05}),
+            rows.slider('highlight-light-size', __('Size of the light'), '',
+                {...share, lower: 0.3, upper: 2, step: 0.05}),
+        ];
+        return createGroup(__('Highlight Line'), [
+            createChoiceRow(__('Style'), styles),
+            rows.slider('highlight-thickness', __('Thickness'), '',
+                {lower: 1, upper: 8, step: 1, format: pixels, isLive: true}),
+            rows.slider('highlight-strength', __('Strength'), '', share),
+            rows.toggle('highlight-follows-pointer', __('Light up near the pointer')),
+            ...lightRows.map(row => rows.needs(row, 'highlight-follows-pointer')),
+        ], __('A subtle bright edge around the dock'));
     }
 
     // Clicks and keys ---------------------------------------------------------
@@ -600,7 +654,7 @@ export default class DockPreferences extends ExtensionPreferences {
 
     _showAbout(window) {
         if (!this._about) {
-            this._about = showAboutWindow(window, this);
+            this._about = showAboutWindow(window, this, () => showWelcome(window, this));
             this._about.connect('close-request', () => {
                 this._about = null;
                 return false;
