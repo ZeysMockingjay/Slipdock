@@ -8,11 +8,11 @@
     "50",
     "51"
 ],
-"uuid": "dash-to-dock@micxgx.gmail.com",
-"name": "Dash to Dock",
-"description": "A dock for the Gnome Shell. This extension moves the dash out of the overview transforming it in a dock for an easier launching of applications and a faster switching between windows and desktops. Side and bottom placement options are available.",
+"uuid": "slipdock@zeysmockingjay.github.io",
+"name": "Slipdock",
+"description": "A dock for the GNOME desktop: launch apps and switch between windows without opening the overview. Based on Dash to Dock by Michele and contributors.",
 "original-author": "micxgx@gmail.com",
-"url": "https://ubuntu.github.io/dash-to-dock/",
-"gettext-domain": "dashtodock",
-"version": 111
+"url": "https://github.com/ZeysMockingjay/Slipdock",
+"gettext-domain": "slipdock",
+"version-name": "0.1"
 }

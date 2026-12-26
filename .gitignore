@@ -1,9 +1,9 @@
 .~
 *~
 gschemas.compiled
-dash-to-dock@micxgx.gmail.com.zip
+slipdock@zeysmockingjay.github.io.zip
 *.mo
-po/dashtodock.pot
+po/slipdock.pot
 stylesheet.css
 Settings.ui.h
 _build

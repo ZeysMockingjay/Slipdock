@@ -1,53 +1,36 @@
-# Dash to Dock
-![screenshot](https://github.com/micheleg/dash-to-dock/raw/master/media/screenshot.jpg)
+# Slipdock
 
-## A dock for the GNOME Shell
-This extension enhances the dash moving it out of the overview and transforming it in a dock for an easier launching of applications and a faster switching between windows and desktops without having to leave the desktop view.
+A dock for the GNOME desktop: launch apps and switch between windows without opening the overview.
 
-[<img src="https://ubuntu.github.io/dash-to-dock/media/get-it-on-ego.png" height="100">](https://extensions.gnome.org/extension/307/dash-to-dock)
+**Slipdock is based on [Dash to Dock](https://github.com/ubuntu/dash-to-dock)**, created by Michele and built over many years by its contributors. Slipdock would not exist without their work, and their full history is part of this repository.
 
-For additional installation instructions and more information visit [https://ubuntu.github.io/dash-to-dock/](https://ubuntu.github.io/dash-to-dock/).
+Slipdock is an independent project, so please don't report its bugs to Dash to Dock.
 
-## Installation from source
+## What it is for
 
-The extension can be installed directly from source, either for the convenience of using git or to test the latest development version. Clone the desired branch with git
+- A dock that opens and hides without delay
+- Fewer stuck states
+- The same settings as Dash to Dock, in a clearer window
 
-### Build Dependencies
+This is early work. For now it behaves like Dash to Dock.
 
-To compile the stylesheet you'll need an implementation of SASS. Dash to Dock supports `dart-sass` (`sass`), `sassc`, and `ruby-sass`. Every distro should have at least one of these implementations, we recommend using `dart-sass` (`sass`) or `sassc` over `ruby-sass` as `ruby-sass` is deprecated.
+## Install from source
 
-By default, Dash to Dock will attempt to build with `sassc`. To change this behavior set the `SASS` environment variable to either `dart` or `ruby`.
-
-```bash
-export SASS=dart
-# or...
-export SASS=ruby
-```
-
-### Building
-
-Clone the repository or download the branch from github. A simple Makefile is included.
-
-Next use `make` to install the extension into your home directory. A Shell reload is required <kbd>Alt</kbd> + <kbd>F2</kbd> <kbd>r</kbd> <kbd>Enter</kbd> under Xorg or under Wayland you may have to logout and login. The extension has to be enabled  with *gnome-extensions-app* (GNOME Extensions) or with *dconf*.
+You need `make`, `gettext` and `sassc`.
 
 ```bash
-git clone https://github.com/micheleg/dash-to-dock.git
-make -C dash-to-dock install
+git clone https://github.com/ZeysMockingjay/Slipdock.git
+make -C Slipdock install
 ```
 
-If `msgfmt` is not available on your system, you will see an error message like the following:
+Log out and back in, turn off Dash to Dock or Ubuntu Dock, then turn on **Slipdock** in the Extensions app. Run only one dock at a time. Slipdock keeps its own settings, so your Dash to Dock settings stay as they are.
 
-```bash
-make: msgfmt: No such file or directory
-```
+## Bugs and ideas
 
-In this case install the `gettext` package from your distribution's repository.
-
-
-## Bug Reporting
-
-Bugs should be reported to the Github bug tracker [https://github.com/micheleg/dash-to-dock/issues](https://github.com/micheleg/dash-to-dock/issues).
+[Open an issue](https://github.com/ZeysMockingjay/Slipdock/issues).
 
 ## License
-Dash to Dock Gnome Shell extension is distributed under the terms of the GNU General Public License,
-version 2 or later. See the COPYING file for details.
+
+Slipdock is distributed under the terms of the GNU General Public License, version 2 or later, like Dash to Dock. See [COPYING](COPYING) for details.
+
+<sub>[Support Slipdock's development](https://buymeacoffee.com/MaximilianRosenbaum)</sub>
