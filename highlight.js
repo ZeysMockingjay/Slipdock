@@ -11,10 +11,11 @@ import {
 import {easeTowards, edgePath, strokeRimLight, WHITE} from './drawing.js';
 import {PointerWatch} from './pointerWatch.js';
 
-// The line is always there, but faint.
-const LINE_WIDTH = 2;
-const LINE_OPACITY = 0.07;
-const LIGHT_STRENGTH = 0.3;
+// In the order of the setting: soft and fine.
+const STYLES = [
+    {lineWidth: 2, opacity: 0.07, lightStrength: 0.3},
+    {lineWidth: 1, opacity: 0.16, lightStrength: 0.75},
+];
 // How far the light goes along the edge, relative to the thickness of the dock.
 const LIGHT_REACH = 3;
 
@@ -25,8 +26,8 @@ function prefersReducedMotion() {
 }
 
 /**
- * A soft line on the edge of the dock, with a light that follows the pointer.
- * It only looks for the pointer while the dock can be seen.
+ * A line on the edge of the dock, and optionally a light on it that follows the
+ * pointer. It only looks for the pointer while that light can be seen.
  */
 export class Highlight {
     constructor(dock) {
@@ -57,11 +58,13 @@ export class Highlight {
         });
 
         this._signalsHandler = new Utils.GlobalSignalsHandler();
+        for (const key of ['highlight-line', 'highlight-style', 'highlight-follows-pointer']) {
+            this._signalsHandler.add(Docking.DockManager.settings, `changed::${key}`, () => {
+                this._update();
+                this.actor.queue_repaint();
+            });
+        }
         this._signalsHandler.add([
-            Docking.DockManager.settings,
-            'changed::highlight-line',
-            () => this._update(),
-        ], [
             dock,
             'notify::dock-state',
             () => this._update(),
@@ -85,10 +88,11 @@ export class Highlight {
     }
 
     _update() {
-        this.actor.visible = Docking.DockManager.settings.highlightLine;
-        const isSeen = this.actor.mapped &&
+        const {settings} = Docking.DockManager;
+        this.actor.visible = settings.highlightLine;
+        const isLit = settings.highlightFollowsPointer && this.actor.mapped &&
             this._dock.dockState !== Docking.State.HIDDEN;
-        if (isSeen) {
+        if (isLit) {
             this._watch ??= new PointerWatch((x, y) => this._setPointer(x, y));
         } else {
             this._watch?.destroy();
@@ -137,7 +141,9 @@ export class Highlight {
         const cr = this.actor.get_context();
         const [width, height] = this.actor.get_surface_size();
         const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
-        const lineWidth = LINE_WIDTH * scaleFactor;
+        const {settings} = Docking.DockManager;
+        const style = STYLES[settings.highlightStyle];
+        const lineWidth = style.lineWidth * scaleFactor;
         // Panels and straight corners have none on some sides.
         const themeNode = this._background.get_theme_node();
         const radius = Math.min(
@@ -145,17 +151,17 @@ export class Highlight {
                 .map(corner => themeNode.get_border_radius(corner)));
 
         // A panel fills one side of the screen, so only its inner edge can be seen.
-        const out = Docking.DockManager.settings.extendHeight ? 2 * lineWidth : 0;
+        const out = settings.extendHeight ? 2 * lineWidth : 0;
         const side = this._dock.position;
         const [left, top, right, bottom] =
             [St.Side.RIGHT, St.Side.BOTTOM, St.Side.LEFT, St.Side.TOP]
                 .map(inner => side === inner ? 0 : out);
         edgePath(cr, -left, -top, width + left + right, height + top + bottom,
             radius, lineWidth);
-        cr.setSourceRGBA(...WHITE, LINE_OPACITY);
+        cr.setSourceRGBA(...WHITE, style.opacity);
         cr.strokePreserve();
         if (this._light)
-            strokeRimLight(cr, WHITE, this._light, this._reach, LIGHT_STRENGTH);
+            strokeRimLight(cr, WHITE, this._light, this._reach, style.lightStrength);
         cr.$dispose();
     }
 }

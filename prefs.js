@@ -444,8 +444,13 @@ export default class DockPreferences extends ExtensionPreferences {
 
         return [
             createGroup(__('Shape'), [
-                rows.toggle('highlight-line', __('Highlight line'),
-                    __('A soft edge that lights up near the pointer')),
+                rows.expander('highlight-line', __('Highlight line'),
+                    __('A subtle bright edge around the dock'), [
+                        rows.choice('highlight-style', __('Line style'), '',
+                            [__('Soft'), __('Fine')]),
+                        rows.toggle('highlight-follows-pointer',
+                            __('Light up near the pointer')),
+                    ]),
                 rows.toggle('custom-theme-shrink', __('Shrink the dash'),
                     __('Save space reducing padding and border radius.')),
                 corners,

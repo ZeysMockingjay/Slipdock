@@ -33,6 +33,10 @@
     <value value='2' nick='MAXIMIZED_WINDOWS'/>
     <value value='3' nick='ALWAYS_ON_TOP'/>
   </enum>
+  <enum id='org.gnome.shell.extensions.slipdock.highlight-style'>
+    <value value='0' nick='SOFT'/>
+    <value value='1' nick='FINE'/>
+  </enum>
   <enum id='org.gnome.shell.extensions.slipdock.transparency-mode'>
     <value value='0' nick='DEFAULT'/>
     <value value='1' nick='FIXED'/>
@@ -154,7 +158,17 @@
     <key type="b" name="highlight-line">
       <default>true</default>
       <summary>Highlight line</summary>
-      <description>A soft line on the edge of the dock, which lights up near the pointer.</description>
+      <description>A line on the edge of the dock.</description>
+    </key>
+    <key name="highlight-style" enum="org.gnome.shell.extensions.slipdock.highlight-style">
+      <default>'SOFT'</default>
+      <summary>Highlight line style</summary>
+      <description>A soft, wider line or a fine, brighter one.</description>
+    </key>
+    <key type="b" name="highlight-follows-pointer">
+      <default>false</default>
+      <summary>Light up the highlight line near the pointer</summary>
+      <description>The highlight line gets brighter where the pointer is.</description>
     </key>
     <key type="b" name="autohide-in-fullscreen">
       <default>false</default>
