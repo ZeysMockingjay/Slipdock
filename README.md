@@ -9,11 +9,18 @@
 Touch the edge of the screen and it is there, without a second push.<br />
 A short guide sets it up, and the settings show you what they do.
 
-<a href="https://extensions.gnome.org/accounts/profile/ZeysMockingjay"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gnome-extensions_logo.svg" /><img src="docs/gnome-extensions_logo-dark.svg" alt="My extensions on GNOME Extensions" height="90" /></picture></a>
-&nbsp;&nbsp;&nbsp;&nbsp;
-<a href="https://buymeacoffee.com/MaximilianRosenbaum"><img src="docs/Buy-me-a-coffee.svg" alt="Buy Me a Coffee" height="48" /></a>
+<a href="https://extensions.gnome.org/accounts/profile/ZeysMockingjay"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gnome-extensions_logo.svg" /><img src="docs/gnome-extensions_logo-dark.svg" alt="My extensions on GNOME Extensions" height="130" /></picture></a>
 
 <sub>Slipdock is coming to GNOME Extensions. Until then, <a href="#installation">install it from source</a>.</sub>
+
+<br />
+
+<a href="https://buymeacoffee.com/MaximilianRosenbaum"><img src="docs/Buy-me-a-coffee.svg" alt="Buy Me a Coffee" height="48" /></a>
+
+<sub>I build Slipdock in my free time, because I wanted a dock that is simply there when I reach for it.<br />
+If it makes your day a little smoother, a coffee keeps me going. Thank you!</sub>
+
+<br />
 
 <img src="docs/screenshot.png" alt="The dock at the bottom of an Ubuntu desktop, with its settings above" width="1022" />
 

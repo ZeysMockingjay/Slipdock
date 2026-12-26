@@ -17,7 +17,9 @@ export function lightIcons(window, icons) {
             const rangeY = icon.lightRange ??
                 Math.max(centerY, window.get_height() - centerY);
             icon.setLight((x - centerX) / rangeX, (y - centerY) / rangeY);
+            icon.setDistance?.(Math.hypot(x - centerX, y - centerY));
         }
     });
+    motion.connect('leave', () => icons.forEach(icon => icon.setDistance?.(Infinity)));
     window.add_controller(motion);
 }
