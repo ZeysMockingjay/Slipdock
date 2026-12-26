@@ -1,14 +1,15 @@
-// Pictures for the welcome guide: small scenes that show what to do, again and again.
-import Cairo from 'cairo';
+// Pictures for the welcome guide of this dock.
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
 
 import {edgePath, roundedRectangle, WHITE} from '../drawing.js';
+import {
+    between, CARD_HEIGHT, CARD_WIDTH, createCardPicture, createPicture, drawDesktop,
+    drawHighlight, drawPointer, HEIGHT, land, mix, WIDTH
+} from './guidePictures.js';
 
-const WIDTH = 460;
-const HEIGHT = 230;
-const LOOP_SECONDS = 4;
+const APP_ICON_SIZE = 24;
 const APPS = [
     [0.96, 0.45, 0.32],
     [0.98, 0.76, 0.34],
@@ -18,14 +19,6 @@ const APPS = [
 ];
 const ACCENT = [0.36, 0.55, 0.96];
 const ROWS = {left: 92, top: 76, width: 276, height: 52};
-
-// How far something is between two moments, with a slow start and end.
-function between(time, start, end) {
-    const x = Math.min(1, Math.max(0, (time - start) / (end - start)));
-    return x * x * (3 - 2 * x);
-}
-
-const mix = (from, to, share) => from + (to - from) * share;
 
 function drawText(area, cr, text, x, y, {size = 11, isBold = false, opacity = 1} = {}) {
     const layout = area.create_pango_layout(text);
@@ -41,36 +34,14 @@ function drawText(area, cr, text, x, y, {size = 11, isBold = false, opacity = 1}
     PangoCairo.show_layout(cr, layout);
 }
 
-function drawDesktop(cr) {
-    roundedRectangle(cr, 0, 0, WIDTH, HEIGHT, 16);
-    const desktop = new Cairo.LinearGradient(0, 0, WIDTH * 0.5, HEIGHT);
-    desktop.addColorStopRGBA(0, 0.33, 0.3, 0.74, 1);
-    desktop.addColorStopRGBA(0.6, 0.23, 0.36, 0.72, 1);
-    desktop.addColorStopRGBA(1, 0.15, 0.5, 0.66, 1);
-    cr.setSource(desktop);
-    cr.fill();
-}
-
-// The tip is at the given place.
-function drawPointer(cr, x, y, press = 0) {
-    if (press) {
-        cr.arc(x, y, 6 + 14 * press, 0, 2 * Math.PI);
-        cr.setSourceRGBA(...WHITE, 0.5 * (1 - press));
-        cr.fill();
-    }
-    cr.save();
-    cr.translate(x, y);
-    cr.scale(1.25, 1.25);
-    const points = [[0, 0], [0, 16], [4, 12.4], [6.8, 18.4], [9.4, 17.2], [6.7, 11.4], [12, 11]];
-    cr.newPath();
-    points.forEach(point => cr.lineTo(...point));
-    cr.closePath();
-    cr.setSourceRGBA(0.08, 0.08, 0.12, 1);
-    cr.fillPreserve();
-    cr.setSourceRGBA(...WHITE, 1);
-    cr.setLineWidth(1.3);
-    cr.stroke();
-    cr.restore();
+// The icon of an app, in the style of the user's desktop.
+function drawIcon(area, cr, icon, size) {
+    // Loaded larger, to be sharp on every screen
+    const paintable = Gtk.IconTheme.get_for_display(area.get_display()).lookup_by_gicon(
+        icon, size * 2, area.get_scale_factor(), area.get_direction(), 0);
+    const snapshot = new Gtk.Snapshot();
+    paintable.snapshot(snapshot, size, size);
+    snapshot.to_node()?.draw(cr);
 }
 
 function drawSwitch(cr, x, y, share) {
@@ -83,7 +54,7 @@ function drawSwitch(cr, x, y, share) {
 }
 
 // The Extensions app with two docks, of which one is switched.
-function drawExtensions(area, cr, time, {title, names, states, target}) {
+function drawExtensions(area, cr, time, {title, icon, names, states, target}) {
     drawDesktop(cr);
     const {left, top, width, height} = ROWS;
     const window = [left - 22, 26, width + 44, 178, 14];
@@ -93,7 +64,13 @@ function drawExtensions(area, cr, time, {title, names, states, target}) {
     edgePath(cr, ...window, 1);
     cr.setSourceRGBA(...WHITE, 0.16);
     cr.stroke();
-    drawText(area, cr, title, left, 51, {size: 13, isBold: true});
+    if (icon) {
+        cr.save();
+        cr.translate(left, 51 - APP_ICON_SIZE / 2);
+        drawIcon(area, cr, icon, APP_ICON_SIZE);
+        cr.restore();
+    }
+    drawText(area, cr, title, left + (icon ? APP_ICON_SIZE + 9 : 0), 51, {size: 13, isBold: true});
 
     const press = between(time, 0.42, 0.5);
     const change = between(time, 0.46, 0.56);
@@ -126,7 +103,7 @@ function drawSlide(area, cr, time) {
     cr.setSourceRGBA(...WHITE, 0.1);
     cr.fill();
 
-    const open = between(time, 0.3, 0.4) - between(time, 0.88, 0.97);
+    const open = land(time, 0.3, 0.42) - between(time, 0.88, 0.97);
     const dockWidth = 236;
     const x = (WIDTH - dockWidth) / 2;
     const y = HEIGHT - 60 * open;
@@ -149,50 +126,44 @@ function drawSlide(area, cr, time) {
     drawPointer(cr, mix(mix(280, 236, down), 300, away), pointerY);
 }
 
-function createPicture(draw, description, stillTime) {
-    const area = new Gtk.DrawingArea({
-        content_width: WIDTH,
-        content_height: HEIGHT,
-        halign: Gtk.Align.CENTER,
-        accessible_role: Gtk.AccessibleRole.IMG,
-    });
-    area.update_property([Gtk.AccessibleProperty.LABEL], [description]);
-    let start = 0;
-    let time = stillTime;
-    area.set_draw_func((_area, cr) => {
-        draw(area, cr, time);
-        cr.$dispose();
-    });
-    // From the beginning, or just the result for those who don't want movement.
-    area.play = () => {
-        start = 0;
-    };
-    area.add_tick_callback((_widget, clock) => {
-        if (!Gtk.Settings.get_default().gtk_enable_animations) {
-            time = stillTime;
-            return true;
-        }
-        const now = clock.get_frame_time() / 1000000;
-        start ||= now;
-        time = (now - start) / LOOP_SECONDS % 1;
-        area.queue_draw();
-        return true;
-    });
-    return area;
-}
-
 /**
  * @param {string} title - of the app for extensions
+ * @param {Gio.Icon?} icon - of this app, if there is one
  * @param {string[]} names - of the old dock and this one
  * @param {boolean} isOff - whether to turn the old one off or this one on
  * @param {string} description - for screen readers
  */
-export function createSwitchPicture(title, names, isOff, description) {
-    const options = {title, names, states: [isOff ? 1 : 0, 0], target: isOff ? 0 : 1};
+export function createSwitchPicture(title, icon, names, isOff, description) {
+    const options = {title, icon, names, states: [isOff ? 1 : 0, 0], target: isOff ? 0 : 1};
     return createPicture(
-        (area, cr, time) => drawExtensions(area, cr, time, options), description, 0.7);
+        (area, cr, time) => drawExtensions(area, cr, time, options), description,
+        {stillTime: 0.7});
 }
 
 export function createSlidePicture(description) {
-    return createPicture(drawSlide, description, 0.55);
+    return createPicture(drawSlide, description, {stillTime: 0.55});
+}
+
+// The dock on the card of a design, with the pointer moving along it
+function drawDesign(cr, time, isHighlighted) {
+    drawDesktop(cr, CARD_WIDTH, CARD_HEIGHT);
+    const [x, y, width, height] = [38, CARD_HEIGHT - 74, 224, 56];
+    roundedRectangle(cr, x, y, width, height, 18);
+    cr.setSourceRGBA(0.22, 0.22, 0.23, 1);
+    cr.fill();
+    APPS.forEach((color, i) => {
+        roundedRectangle(cr, x + 13 + i * 41, y + 11, 34, 34, 9);
+        cr.setSourceRGBA(...color, 1);
+        cr.fill();
+    });
+    const way = between(time, 0, 0.5) - between(time, 0.5, 1);
+    const pointer = {x: mix(52, 236, way), y: y - 12 + 10 * Math.sin(4 * Math.PI * time)};
+    if (isHighlighted)
+        drawHighlight(cr, [x, y, width, height, 18], pointer, 120);
+    drawPointer(cr, pointer.x, pointer.y);
+}
+
+export function createDesignPicture(isHighlighted, description) {
+    return createCardPicture(
+        (_area, cr, time) => drawDesign(cr, time, isHighlighted), description);
 }

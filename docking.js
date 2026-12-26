@@ -67,8 +67,10 @@ const POINTER_CHECK_INTERVAL = 100;
 const POINTER_REST_TIME = 1000;
 const MOUSE_BUTTONS = Clutter.ModifierType.BUTTON1_MASK |
     Clutter.ModifierType.BUTTON2_MASK | Clutter.ModifierType.BUTTON3_MASK;
-// Speeds up at the start and slows down at the end, in both directions.
-const SLIDE_CURVE = Clutter.AnimationMode.EASE_IN_OUT_CUBIC;
+// Shoots out at full speed, and lands softly: 90 % of the way take about a third of the time.
+const OPEN_CURVE = Clutter.AnimationMode.EASE_OUT_QUINT;
+// Speeds up at the start and slows down at the end.
+const CLOSE_CURVE = Clutter.AnimationMode.EASE_IN_OUT_CUBIC;
 // A dock that turns around halfway has less way to go, but shouldn't jump.
 const MIN_WAY = 0.4;
 const ICON_ANIMATOR_DURATION = 3000;
@@ -568,7 +570,7 @@ const DockedDash = GObject.registerClass({
         this._intellihide.destroy();
         this._themeManager.destroy();
         this._workspaceSwitcherPopup?.destroy();
-        delete this._staticBox;
+        this._staticBox = null;
 
         if (this._marginLater) {
             Utils.laterRemove(this._marginLater);
@@ -989,7 +991,7 @@ const DockedDash = GObject.registerClass({
         const way = Math.abs(target - this._slider.slideX);
         this._slider.ease_property('slide-x', target, {
             duration: time * 1000 * Math.max(way, MIN_WAY),
-            mode: SLIDE_CURVE,
+            mode: target ? OPEN_CURVE : CLOSE_CURVE,
             ...params,
         });
     }

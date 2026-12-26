@@ -1,0 +1,6 @@
+{
+    "uuid": "bench@slipdock",
+    "name": "Dock benchmark",
+    "description": "Moves the pointer like a person and measures how a dock reacts.",
+    "shell-version": ["48", "49", "50", "51"]
+}

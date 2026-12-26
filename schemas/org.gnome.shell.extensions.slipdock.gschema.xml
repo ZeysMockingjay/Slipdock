@@ -57,7 +57,7 @@
       <description>Dock is shown on the Left, Right, Top or Bottom side of the screen.</description>
     </key>
     <key type="d" name="animation-time">
-      <default>0.2</default>
+      <default>0.3</default>
       <summary>Animation time</summary>
       <description>Sets the time duration of the autohide effect.</description>
     </key>
@@ -164,18 +164,18 @@
     </key>
     <key type="d" name="highlight-strength">
       <range min="0" max="1"/>
-      <default>0.07</default>
+      <default>0</default>
       <summary>Strength of the highlight line</summary>
       <description>How bright the line on the edge of the dock is, or 0 for none.</description>
     </key>
     <key type="b" name="highlight-follows-pointer">
-      <default>true</default>
+      <default>false</default>
       <summary>Light up the highlight line near the pointer</summary>
       <description>The highlight line gets brighter where the pointer is.</description>
     </key>
     <key type="d" name="highlight-light-strength">
       <range min="0.05" max="1"/>
-      <default>0.3</default>
+      <default>0.22</default>
       <summary>Strength of the light near the pointer</summary>
       <description>How bright the highlight line gets where the pointer is.</description>
     </key>

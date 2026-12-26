@@ -1628,6 +1628,17 @@ class DockShowAppsIconMenu extends DockAppIconMenu {
     }
 }
 
+// Where an item is on the screen once its dock has stopped moving.
+function getPlaceWhenOpen(item) {
+    const [x, y] = item.get_transformed_position();
+    for (let actor = item; actor; actor = actor.get_parent()) {
+        // The slider moves its child.
+        if (actor.get_parent()?.slideX !== undefined)
+            return [x - actor.translation_x, y - actor.translation_y];
+    }
+    return [x, y];
+}
+
 /**
  * This function is used for both DockShowAppsIcon and DockDashItemContainer
  */
@@ -1642,7 +1653,7 @@ export function itemShowLabel() {
     this.label.opacity = 0;
     this.label.show();
 
-    const [stageX, stageY] = this.get_transformed_position();
+    const [stageX, stageY] = getPlaceWhenOpen(this);
     const node = this.label.get_theme_node();
 
     const itemWidth  = this.allocation.x2 - this.allocation.x1;

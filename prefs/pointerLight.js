@@ -11,7 +11,7 @@ export function lightIcons(window, icons) {
                 continue;
             const centerX = bounds.get_x() + bounds.get_width() / 2;
             const centerY = bounds.get_y() + bounds.get_height() / 2;
-            // Small icons spread the light's way over the whole window.
+            // Without a range of its own, the light's way is spread over the whole window.
             const rangeX = icon.lightRange ??
                 Math.max(centerX, window.get_width() - centerX);
             const rangeY = icon.lightRange ??

@@ -26,6 +26,8 @@ import {
 const ICON_SIZES = [16, 24, 32, 48, 64, 96, 128];
 // Distance of the buttons from the corner of the window.
 const BUTTON_MARGIN = 11;
+// How far away the pointer is when the light is at the rim of an icon, in pixels.
+const CORNER_LIGHT_RANGE = 110;
 // Keeps the pages above them.
 const BUTTON_BAR_HEIGHT = 54;
 
@@ -43,7 +45,7 @@ const SHOW_MODES = {
 // Looks of the highlight line, which can be changed further.
 const LINE_STYLES = {
     none: {strength: 0},
-    soft: {thickness: 2, strength: 0.07, lightStrength: 0.3},
+    soft: {thickness: 2, strength: 0.05, lightStrength: 0.22},
     fine: {thickness: 1, strength: 0.16, lightStrength: 0.75},
 };
 
@@ -76,6 +78,7 @@ export default class DockPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings(
             'org.gnome.shell.extensions.slipdock');
+        this._settings = settings;
         const style = new Gtk.CssProvider();
         style.load_from_path(`${this.path}/prefs/style.css`);
         const display = Gdk.Display.get_default();
@@ -110,12 +113,13 @@ export default class DockPreferences extends ExtensionPreferences {
                 if (settings.get_boolean('welcome-shown'))
                     return;
                 settings.set_boolean('welcome-shown', true);
-                showWelcome(window, this);
+                showWelcome(window, this, settings);
             });
         }
 
         window.connect('close-request', () => {
             this._factories.forEach(rows => rows.destroy());
+            this._settings = null;
             this._factories = null;
             this._monitorsConfig = null;
             this._about = null;
@@ -641,6 +645,10 @@ export default class DockPreferences extends ExtensionPreferences {
         window.content = overlay;
         overlay.child = content;
         overlay.add_overlay(buttons);
+        // The window is large, so the light would hardly move in its corner.
+        icons.forEach(icon => {
+            icon.lightRange = CORNER_LIGHT_RANGE;
+        });
         lightIcons(window, icons);
 
         // In a narrow window, the pages are chosen in a bar at the bottom.
@@ -654,7 +662,8 @@ export default class DockPreferences extends ExtensionPreferences {
 
     _showAbout(window) {
         if (!this._about) {
-            this._about = showAboutWindow(window, this, () => showWelcome(window, this));
+            this._about = showAboutWindow(window, this,
+                () => showWelcome(window, this, this._settings));
             this._about.connect('close-request', () => {
                 this._about = null;
                 return false;
