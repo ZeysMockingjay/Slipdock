@@ -7,8 +7,8 @@ import {createLogo} from './logo.js';
 import {lightIcons} from './pointerLight.js';
 import {openUri} from './widgets.js';
 
-export const SUPPORT_URI = 'https://buymeacoffee.com/MaximilianRosenbaum';
-export const getIssuesUri = metadata => `${metadata.url}/issues`;
+const SUPPORT_URI = 'https://buymeacoffee.com/MaximilianRosenbaum';
+const getIssuesUri = metadata => `${metadata.url}/issues`;
 const ORIGINAL_URI = 'https://github.com/ubuntu/dash-to-dock';
 
 function createRow(icon, title, subtitle, suffixIcon, onActivated) {
@@ -23,10 +23,17 @@ function createRow(icon, title, subtitle, suffixIcon, onActivated) {
     return row;
 }
 
-// List row that opens a web page.
-function createLinkRow(window, icon, title, subtitle, uri) {
-    return createRow(
-        icon, title, subtitle, 'adw-external-link-symbolic', () => openUri(window, uri));
+// Button that opens a web page.
+function createLinkButton(window, icon, label, uri) {
+    const content = new Gtk.Box({spacing: 10, halign: Gtk.Align.CENTER});
+    content.append(icon);
+    content.append(new Gtk.Label({label}));
+    const button = new Gtk.Button({
+        child: content,
+        css_classes: ['about-button'],
+    });
+    button.connect('clicked', () => openUri(window, uri));
+    return button;
 }
 
 // Show version, credits and links, laid out like GNOME's own About dialogs.
@@ -80,18 +87,17 @@ export function showAboutWindow(parent, {metadata}, onWelcome) {
     }));
 
     const icons = [createBugIcon(), createHeartIcon(), createInfoIcon()];
+    const buttons = new Gtk.Box({spacing: 12, homogeneous: true, margin_top: 24});
+    buttons.append(createLinkButton(
+        window, icons[0], __('Report a Bug'), getIssuesUri(metadata)));
+    buttons.append(createLinkButton(
+        window, icons[1], __('Buy Me a Coffee'), SUPPORT_URI));
+    content.append(buttons);
     const links = new Gtk.ListBox({
         selection_mode: Gtk.SelectionMode.NONE,
-        margin_top: 24,
+        margin_top: 12,
         css_classes: ['boxed-list'],
     });
-    links.append(createLinkRow(
-        window, icons[0], __('Report a Bug'), __('Tell me what went wrong on GitHub'),
-        getIssuesUri(metadata)));
-    links.append(createLinkRow(
-        window, icons[1], __('Buy Me a Coffee'),
-        __('Built in my free time, fuelled by coffee'),
-        SUPPORT_URI));
     links.append(createRow(
         icons[2], __('Welcome Guide'), __('How to switch to this dock'), 'go-next-symbolic',
         () => {

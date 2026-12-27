@@ -1,9 +1,9 @@
-// Fits the tabs and the buttons for help and support into the settings window.
+// Fits the tabs and the About button into the settings window.
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import {gettext as __} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {createBugIcon, createHeartIcon, createInfoIcon} from './glowIcons.js';
+import {createInfoIcon} from './glowIcons.js';
 import {lightIcons} from './pointerLight.js';
 
 // How far away the pointer is when the light is at the rim of an icon, in pixels.
@@ -52,35 +52,20 @@ export function moveTabsBelowTitle(window) {
     update();
 }
 
-/**
- * Add the buttons for help and support to the title bar, where they are always at
- * hand and never cover the settings.
- *
- * @param {Adw.PreferencesWindow} window
- * @param {{report: Function, support: Function, about: Function}} actions
- */
-export function addTitleButtons(window, actions) {
-    const header = findWidget(window.content, Adw.HeaderBar);
-    // Leaves enough room for the title in a narrow window.
-    header.centering_policy = Adw.CenteringPolicy.LOOSE;
-    const icons = [];
-    const add = (icon, label, onClicked) => {
-        const button = new Gtk.Button({
-            child: icon,
-            tooltip_text: label,
-            valign: Gtk.Align.CENTER,
-            css_classes: ['flat', 'image-button'],
-        });
-        button.update_property([Gtk.AccessibleProperty.LABEL], [label]);
-        button.connect('clicked', onClicked);
-        header.pack_end(button);
-        // The window is large, so the light would hardly move at its edge.
-        icon.lightRange = LIGHT_RANGE;
-        icons.push(icon);
-    };
-    // From the right
-    add(createInfoIcon(), __('About'), actions.about);
-    add(createHeartIcon(), __('Support my work'), actions.support);
-    add(createBugIcon(), __('Suggestions / Bug reports'), actions.report);
-    lightIcons(window, icons);
+/** Add the About button to the title bar. Help and support are in its window. */
+export function addAboutButton(window, onClicked) {
+    const icon = createInfoIcon();
+    // The window is large, so the light would hardly move at its edge.
+    icon.lightRange = LIGHT_RANGE;
+    const label = __('About');
+    const button = new Gtk.Button({
+        child: icon,
+        tooltip_text: label,
+        valign: Gtk.Align.CENTER,
+        css_classes: ['flat', 'image-button'],
+    });
+    button.update_property([Gtk.AccessibleProperty.LABEL], [label]);
+    button.connect('clicked', onClicked);
+    findWidget(window.content, Adw.HeaderBar).pack_end(button);
+    lightIcons(window, [icon]);
 }

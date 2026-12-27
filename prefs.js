@@ -13,13 +13,13 @@ import {
     gettext as __,
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {getIssuesUri, showAboutWindow, SUPPORT_URI} from './prefs/aboutWindow.js';
+import {showAboutWindow} from './prefs/aboutWindow.js';
 import {MonitorsConfig} from './prefs/monitors.js';
 import {showWelcome} from './prefs/welcome.js';
 import {
-    createChoice, createLineDrawing, createScreenDrawing, openUri, RowFactory,
+    createChoice, createLineDrawing, createScreenDrawing, RowFactory,
 } from './prefs/widgets.js';
-import {addTitleButtons, moveTabsBelowTitle} from './prefs/windowLayout.js';
+import {addAboutButton, moveTabsBelowTitle} from './prefs/windowLayout.js';
 
 const ICON_SIZES = [16, 24, 32, 48, 64, 96, 128];
 
@@ -83,11 +83,7 @@ export default class DockPreferences extends ExtensionPreferences {
         window.set_default_size(900, 740);
         window.search_enabled = true;
         moveTabsBelowTitle(window);
-        addTitleButtons(window, {
-            report: () => openUri(window, getIssuesUri(this.metadata)),
-            support: () => openUri(window, SUPPORT_URI),
-            about: () => this._showAbout(window),
-        });
+        addAboutButton(window, () => this._showAbout(window));
         // Once, and only when there is a window to be in front of.
         if (!settings.get_boolean('welcome-shown')) {
             window.connect('map', () => {

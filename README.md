@@ -17,7 +17,7 @@ Touch the edge of the screen, and it's there.
 
 <a href="https://extensions.gnome.org/accounts/profile/ZeysMockingjay"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gnome-extensions_logo.svg" /><img src="docs/gnome-extensions_logo-dark.svg" alt="My extensions on GNOME Extensions" height="130" /></picture></a>
 
-<sub>Coming soon. Until then, <a href="#installation">install it from source</a>.</sub>
+<sub>Uploaded, and waiting for GNOME's review. Until then, <a href="#installation">install it from a file</a>.</sub>
 
 <a href="https://buymeacoffee.com/MaximilianRosenbaum"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/coffee-dark.svg" /><img src="docs/coffee-light.svg" alt="Buy me a coffee" height="48" /></picture></a>
 
@@ -42,14 +42,25 @@ Touch the edge of the screen, and it's there.
 
 ## Installation
 
-For GNOME Shell 45 to 51. You need `make`, `gettext` and `sassc`.
+For GNOME Shell 45 to 51. [Download Slipdock](https://github.com/ZeysMockingjay/Slipdock/raw/main/slipdock@zeysmockingjay.github.io.zip), open a terminal in that folder, and run:
+
+```sh
+gnome-extensions install --force slipdock@zeysmockingjay.github.io.zip
+```
+
+Log out and back in. In the Extensions app, turn off Ubuntu Dock or Dash to Dock, then turn on Slipdock. A short guide helps you with the rest.
+
+<details>
+<summary>Build it yourself</summary>
+
+Only needed if you want to change the code. You need `make`, `gettext` and `sassc`.
 
 ```sh
 git clone https://github.com/ZeysMockingjay/Slipdock.git
 make -C Slipdock install
 ```
 
-Log out and back in. In the Extensions app, turn off Ubuntu Dock or Dash to Dock, then turn on Slipdock. A short guide helps you with the rest.
+</details>
 
 ## Credits
 
