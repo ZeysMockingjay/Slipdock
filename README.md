@@ -9,7 +9,9 @@ Touch the edge of the screen, and it's there.
 
 <sub>Based on <a href="https://github.com/ubuntu/dash-to-dock">Dash to Dock</a> by Michele and its contributors</sub>
 
-<img src="docs/screenshot.png" alt="The dock at the bottom of a dark desktop, with its settings above" width="1022" />
+<img src="docs/slipdock.gif" alt="The pointer touches the lower edge of the screen, the dock slides in, a light on its edge follows the pointer, and the dock slides away again" width="760" />
+
+<sub>Shown with the Highlight look and its light turned up. The plain look of GNOME is the default.</sub>
 
 <br />
 
