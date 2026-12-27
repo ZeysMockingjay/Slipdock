@@ -10,7 +10,7 @@
 ],
 "uuid": "slipdock@zeysmockingjay.github.io",
 "name": "Slipdock",
-"description": "A dock for the GNOME desktop: launch apps and switch between windows without opening the overview. Based on Dash to Dock by Michele and contributors.",
+"description": "A fast, simple dock for GNOME. Touch the edge of the screen, and it's there.\n\n• Opens the moment you touch the edge, and slides away softly when you leave\n• Makes room for your windows, stays visible, or shows only in the overview\n• Works on any side of the screen, on one monitor or on all of them\n• Keeps every setting of Dash to Dock, sorted into five clear pages\n• Plain like the rest of GNOME, or with a fine line that lights up near your pointer\n\nTurn off Ubuntu Dock or Dash to Dock before you use it. A short guide shows you how.\n\nBased on Dash to Dock by Michele and its contributors.",
 "original-author": "micxgx@gmail.com",
 "url": "https://github.com/ZeysMockingjay/Slipdock",
 "gettext-domain": "slipdock",
