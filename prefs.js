@@ -14,22 +14,14 @@ import {
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {getIssuesUri, showAboutWindow, SUPPORT_URI} from './prefs/aboutWindow.js';
-import {createBugIcon, createHeartIcon, createInfoIcon} from './prefs/glowIcons.js';
 import {MonitorsConfig} from './prefs/monitors.js';
-import {lightIcons} from './prefs/pointerLight.js';
 import {showWelcome} from './prefs/welcome.js';
 import {
-    createChoice, createGlowButtons, createLineDrawing, createScreenDrawing, openUri,
-    RowFactory,
+    createChoice, createLineDrawing, createScreenDrawing, openUri, RowFactory,
 } from './prefs/widgets.js';
+import {addButtonsToTry, moveTabsBelowTitle} from './prefs/windowLayout.js';
 
 const ICON_SIZES = [16, 24, 32, 48, 64, 96, 128];
-// Distance of the buttons from the corner of the window.
-const BUTTON_MARGIN = 11;
-// How far away the pointer is when the light is at the rim of an icon, in pixels.
-const CORNER_LIGHT_RANGE = 110;
-// Keeps the pages above them.
-const BUTTON_BAR_HEIGHT = 54;
 
 const Side = Object.freeze({TOP: 0, RIGHT: 1, BOTTOM: 2, LEFT: 3});
 const TransparencyMode = Object.freeze({DEFAULT: 0, FIXED: 1, DYNAMIC: 3});
@@ -62,18 +54,6 @@ function createChoiceRow(title, {widget}) {
     return new Adw.PreferencesRow({title, child: widget, activatable: false});
 }
 
-// First widget of a type, at any depth.
-function findWidget(widget, type) {
-    if (widget instanceof type)
-        return widget;
-    for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
-        const found = findWidget(child, type);
-        if (found)
-            return found;
-    }
-    return null;
-}
-
 export default class DockPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings(
@@ -86,14 +66,12 @@ export default class DockPreferences extends ExtensionPreferences {
             display, style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 
         this._factories = [];
+        const pages = [];
         const addPage = (title, iconName, createGroups) => {
             const rows = new RowFactory(settings);
             this._factories.push(rows);
-            const page = new Adw.PreferencesPage({
-                title,
-                icon_name: iconName,
-                margin_bottom: BUTTON_BAR_HEIGHT,
-            });
+            const page = new Adw.PreferencesPage({title, icon_name: iconName});
+            pages.push(page);
             createGroups(rows).forEach(group => page.add(group));
             page.add(this._createResetGroup(window, title, rows));
             window.add(page);
@@ -106,7 +84,13 @@ export default class DockPreferences extends ExtensionPreferences {
 
         window.set_default_size(900, 740);
         window.search_enabled = true;
-        this._addCornerButtons(window);
+        moveTabsBelowTitle(window);
+        addButtonsToTry(window, {
+            report: () => openUri(window, getIssuesUri(this.metadata)),
+            support: () => openUri(window, SUPPORT_URI),
+            about: () => this._showAbout(window),
+            welcome: () => showWelcome(window, this, settings),
+        }, pages);
         // Once, and only when there is a window to be in front of.
         if (!settings.get_boolean('welcome-shown')) {
             window.connect('map', () => {
@@ -615,51 +599,6 @@ export default class DockPreferences extends ExtensionPreferences {
     }
 
     // In the corner, on top of the window's content.
-    _addCornerButtons(window) {
-        const icons = [createBugIcon(), createHeartIcon(), createInfoIcon()];
-        const buttons = createGlowButtons([
-            {
-                icon: icons[0],
-                label: __('Suggestions / Bug reports'),
-                onClicked: () => openUri(window, getIssuesUri(this.metadata)),
-            },
-            {
-                icon: icons[1],
-                label: __('Support my work'),
-                onClicked: () => openUri(window, SUPPORT_URI),
-            },
-            {
-                icon: icons[2],
-                label: __('About'),
-                onClicked: () => this._showAbout(window),
-            },
-        ]);
-        buttons.set({
-            halign: Gtk.Align.END,
-            valign: Gtk.Align.END,
-            margin_end: BUTTON_MARGIN,
-            margin_bottom: BUTTON_MARGIN,
-        });
-        const overlay = new Gtk.Overlay();
-        const {content} = window;
-        window.content = overlay;
-        overlay.child = content;
-        overlay.add_overlay(buttons);
-        // The window is large, so the light would hardly move in its corner.
-        icons.forEach(icon => {
-            icon.lightRange = CORNER_LIGHT_RANGE;
-        });
-        lightIcons(window, icons);
-
-        // In a narrow window, the pages are chosen in a bar at the bottom.
-        const bar = findWidget(content, Adw.ViewSwitcherBar);
-        const update = () => {
-            buttons.margin_bottom = BUTTON_MARGIN + (bar?.reveal ? BUTTON_BAR_HEIGHT : 0);
-        };
-        bar?.connect('notify::reveal', update);
-        update();
-    }
-
     _showAbout(window) {
         if (!this._about) {
             this._about = showAboutWindow(window, this,

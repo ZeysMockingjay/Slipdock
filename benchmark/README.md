@@ -18,8 +18,9 @@ The movements are the same in every run. The times depend on your computer, so e
 - `benchmark/run.sh 10` runs ten rounds instead of four.
 - `BENCH_TRIALS=20 benchmark/run.sh` repeats every movement 20 times in a round instead of 5.
 - `python3 benchmark/summary.py benchmark/results` prints the tables again.
+- `python3 benchmark/graph.py` draws the graph on the main page again.
 
-The measurements behind the tables on the main page are in [`results`](results), one line for each.
+The measurements behind the graph on the main page are in [`results`](results), one line for each.
 
 ## Results
 

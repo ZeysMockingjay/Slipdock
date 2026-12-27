@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="412" viewBox="0 0 1000 412" font-family="-apple-system,'Segoe UI',Ubuntu,Cantarell,'Noto Sans',Helvetica,Arial,sans-serif">
+<rect x="0" y="0" width="490" height="196" rx="16" fill="#151b23"/>
+<text x="28" y="38" font-size="17" fill="#9198a1">Starts to appear</text>
+<text x="28" y="78" font-size="33" font-weight="600" fill="#4c9df3">4.0× sooner</text>
+<text x="28" y="116" font-size="17" fill="#9198a1">Dash to Dock</text>
+<text x="462" y="116" font-size="17" fill="#9198a1" text-anchor="end">110 ms</text>
+<rect x="28" y="125" width="434" height="6" rx="3" fill="#262c36"/>
+<rect x="28" y="125" width="434.0" height="6" rx="3" fill="#6e7681"/>
+<text x="28" y="154" font-size="17" fill="#f0f6fc" font-weight="600">Slipdock</text>
+<text x="462" y="154" font-size="17" fill="#f0f6fc" font-weight="600" text-anchor="end">28 ms</text>
+<rect x="28" y="163" width="434" height="6" rx="3" fill="#262c36"/>
+<rect x="28" y="163" width="109.6" height="6" rx="3" fill="#4c9df3"/>
+<rect x="510" y="0" width="490" height="196" rx="16" fill="#151b23"/>
+<text x="538" y="38" font-size="17" fill="#9198a1">90 % open</text>
+<text x="538" y="78" font-size="33" font-weight="600" fill="#4c9df3">1.9× faster</text>
+<text x="538" y="116" font-size="17" fill="#9198a1">Dash to Dock</text>
+<text x="972" y="116" font-size="17" fill="#9198a1" text-anchor="end">244 ms</text>
+<rect x="538" y="125" width="434" height="6" rx="3" fill="#262c36"/>
+<rect x="538" y="125" width="434.0" height="6" rx="3" fill="#6e7681"/>
+<text x="538" y="154" font-size="17" fill="#f0f6fc" font-weight="600">Slipdock</text>
+<text x="972" y="154" font-size="17" fill="#f0f6fc" font-weight="600" text-anchor="end">128 ms</text>
+<rect x="538" y="163" width="434" height="6" rx="3" fill="#262c36"/>
+<rect x="538" y="163" width="227.5" height="6" rx="3" fill="#4c9df3"/>
+<rect x="0" y="216" width="490" height="196" rx="16" fill="#151b23"/>
+<text x="28" y="254" font-size="17" fill="#9198a1">Opens at the first try</text>
+<text x="28" y="294" font-size="33" font-weight="600" fill="#4c9df3">Every time</text>
+<text x="28" y="332" font-size="17" fill="#9198a1">Dash to Dock</text>
+<text x="462" y="332" font-size="17" fill="#9198a1" text-anchor="end">40 of 80</text>
+<rect x="28" y="341" width="434" height="6" rx="3" fill="#262c36"/>
+<rect x="28" y="341" width="217.0" height="6" rx="3" fill="#6e7681"/>
+<text x="28" y="370" font-size="17" fill="#f0f6fc" font-weight="600">Slipdock</text>
+<text x="462" y="370" font-size="17" fill="#f0f6fc" font-weight="600" text-anchor="end">80 of 80</text>
+<rect x="28" y="379" width="434" height="6" rx="3" fill="#262c36"/>
+<rect x="28" y="379" width="434.0" height="6" rx="3" fill="#4c9df3"/>
+<rect x="510" y="216" width="490" height="196" rx="16" fill="#151b23"/>
+<text x="538" y="254" font-size="17" fill="#9198a1">Work for each frame</text>
+<text x="538" y="294" font-size="33" font-weight="600" fill="#4c9df3">1.7× less</text>
+<text x="538" y="332" font-size="17" fill="#9198a1">Dash to Dock</text>
+<text x="972" y="332" font-size="17" fill="#9198a1" text-anchor="end">1.2 ms</text>
+<rect x="538" y="341" width="434" height="6" rx="3" fill="#262c36"/>
+<rect x="538" y="341" width="434.0" height="6" rx="3" fill="#6e7681"/>
+<text x="538" y="370" font-size="17" fill="#f0f6fc" font-weight="600">Slipdock</text>
+<text x="972" y="370" font-size="17" fill="#f0f6fc" font-weight="600" text-anchor="end">0.7 ms</text>
+<rect x="538" y="379" width="434" height="6" rx="3" fill="#262c36"/>
+<rect x="538" y="379" width="248.1" height="6" rx="3" fill="#4c9df3"/>
+</svg>

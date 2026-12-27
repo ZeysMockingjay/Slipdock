@@ -48,45 +48,11 @@ Based on **[Dash to Dock](https://github.com/ubuntu/dash-to-dock)** by Michele a
 
 ## Compared with Dash to Dock
 
-Slipdock is built on Dash to Dock, and changes how the dock reacts to you. Both docks got the same simulated mouse movements, 20 of each kind, with the settings they come with.
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/comparison-dark.svg" /><img src="docs/comparison-light.svg" alt="Slipdock starts to appear after 28 ms instead of 110 ms, is 90 % open after 128 ms instead of 244 ms, opens at the first try 80 of 80 times instead of 40, and needs 0.7 ms instead of 1.2 ms of work for each frame." width="1000" /></picture>
 
-**How often did the dock open?**
+<sub>Both docks got the same simulated mouse movements, with the settings they come with. Dash to Dock asks for a push on purpose, so that it doesn't open by accident; Slipdock can do that too, with **Push to open**. Because it lands softly, Slipdock takes a little longer to come to rest: 312 ms instead of 294 ms.</sub>
 
-| Movement to the screen edge | Dash to Dock | Slipdock |
-|---|---|---|
-| Gentle | 0 of 20 | **20 of 20** |
-| Normal | 16 of 20 | **20 of 20** |
-| Diagonal | 4 of 20 | **20 of 20** |
-| Fast throw | 20 of 20 | 20 of 20 |
-| Gentle, then a second push | 20 of 20 | 20 of 20 |
-
-Dash to Dock asks for a push on purpose, so that it doesn't open by accident. If you like that, turn on **Push to open** in Slipdock.
-
-**How long did it take after touching the edge?**
-
-| | Dash to Dock | Slipdock |
-|---|---|---|
-| Starts to appear, normal movement | 110 ms | **28 ms** |
-| 90 % open, normal movement | 244 ms | **128 ms** |
-| 90 % open, fast throw | 202 ms | **119 ms** |
-| 90 % open, with a second push | 389 ms | **122 ms** |
-| Completely at rest, normal movement | **294 ms** | 312 ms |
-| Completely at rest, fast throw | **252 ms** | 303 ms |
-| Open again when you come back while it closes | 217 ms | **167 ms** |
-
-Slipdock starts fast and lands softly, so it is nearly open much sooner, but takes a little longer to come to rest.
-
-**What does it take?**
-
-| | Dash to Dock | Slipdock |
-|---|---|---|
-| Layout calculations for one opening | 12 | **1** |
-| Work for each frame of the animation | 1.2 ms | **0.7 ms** |
-| Still notices windows after an error in one check | 0 of 4 | **4 of 4** |
-
-Times are medians. Measured with Slipdock 0.5 and Dash to Dock 111 on GNOME 51, Ubuntu 26.10 and an Intel Core i7-6500U.
-
-**You can repeat all of this** with `benchmark/run.sh`. It takes about ten minutes and doesn't touch your desktop. [How it works, and every single measurement](benchmark/README.md)
+**You can repeat this yourself** with `benchmark/run.sh`. [How it works, and all the numbers](benchmark/README.md)
 
 ## Installation
 
