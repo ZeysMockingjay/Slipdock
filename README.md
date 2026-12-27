@@ -48,11 +48,16 @@ Based on **[Dash to Dock](https://github.com/ubuntu/dash-to-dock)** by Michele a
 
 ## Compared with Dash to Dock
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/comparison-dark.svg" /><img src="docs/comparison-light.svg" alt="Slipdock starts to appear after 28 ms instead of 110 ms, is 90 % open after 128 ms instead of 244 ms, opens at the first try 80 of 80 times instead of 40, and needs 0.7 ms instead of 1.2 ms of work for each frame." width="1000" /></picture>
+<div align="center">
 
-<sub>Both docks got the same simulated mouse movements, with the settings they come with. Dash to Dock asks for a push on purpose, so that it doesn't open by accident; Slipdock can do that too, with **Push to open**. Because it lands softly, Slipdock takes a little longer to come to rest: 312 ms instead of 294 ms.</sub>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/comparison-dark.svg" /><img src="docs/comparison-light.svg" alt="Slipdock starts to appear after 28 ms, Dash to Dock after 110 ms. Slipdock is 90 % open after 128 ms, Dash to Dock after 244 ms. Each frame takes Slipdock 0.7 ms of work, and Dash to Dock 1.2 ms." width="1000" /></picture>
 
-**You can repeat this yourself** with `benchmark/run.sh`. [How it works, and all the numbers](benchmark/README.md)
+**[How it was measured, all the numbers, and how to repeat it →](benchmark/README.md)**
+
+<sub>Same simulated mouse movements for both, with the settings they come with. Dash to Dock waits for a push on purpose, so that it doesn't open by accident.<br />
+Slipdock lands softly, so it comes to a complete rest slightly later: after 312 ms instead of 294 ms.</sub>
+
+</div>
 
 ## Installation
 
