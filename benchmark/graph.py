@@ -8,12 +8,12 @@ HERE = pathlib.Path(__file__).parent
 MOVEMENTS = ('gentle', 'normal', 'diagonal', 'throw', 'push')
 FONT = "-apple-system,'Segoe UI',Ubuntu,Cantarell,'Noto Sans',Helvetica,Arial,sans-serif"
 THEMES = {
-    'light': {'panel': '#f7f8fb', 'glow': '#4f74e8', 'glow-opacity': 0.16, 'card': '#ffffff',
-              'edge': '#e6e9f0', 'track': '#eceff5', 'other': '#b4bac6',
-              'text': '#1b1e25', 'dim': '#666d7a', 'own': '#3563e0'},
-    'dark': {'panel': '#0b0c11', 'glow': '#7da2ff', 'glow-opacity': 0.2, 'card': '#13141b',
-             'edge': '#1d1f29', 'track': '#1e202a', 'other': '#474b59',
-             'text': '#f2f3f7', 'dim': '#8e93a1', 'own': '#82aaff'},
+    'light': {'panel': '#faf8f4', 'glow': '#e8b23a', 'glow-opacity': 0.26, 'card': '#ffffff',
+              'edge': '#ece7dc', 'track': '#f1ede4', 'other': '#bcb8af',
+              'text': '#1f1d19', 'dim': '#6e6a61', 'own': '#b07a00', 'bar': ('#c98a0c', '#e9b53c')},
+    'dark': {'panel': '#0c0b0a', 'glow': '#f0bf55', 'glow-opacity': 0.17, 'card': '#151412',
+             'edge': '#23211d', 'track': '#24221e', 'other': '#4f4c46',
+             'text': '#f5f3ee', 'dim': '#989389', 'own': '#f2c65f', 'bar': ('#d79a2b', '#ffdf8c')},
 }
 WIDTH, HEIGHT, MARGIN, GAP = 1000, 424, 28, 16
 CARD_TOP, CARD_HEIGHT, PADDING = 186, 210, 26
@@ -65,7 +65,7 @@ def card(theme, index, label, claim, rows):
             f'fill="{theme["track"]}"/>',
             f'<rect class="bar" style="animation-delay: {delay:.2f}s" x="{left:.1f}" '
             f'y="{line + 11}" width="{(right - left) * value / longest:.1f}" height="4" rx="2" '
-            f'fill="{theme["own" if own else "other"]}"/>',
+            f'fill="{"url(#gold)" if own else theme["other"]}"/>',
         ]
     return '\n'.join(parts)
 
@@ -91,6 +91,10 @@ def draw(theme, old, new):
 <stop offset="0.5" stop-color="{theme["glow"]}" stop-opacity="{theme["glow-opacity"] * 0.32:.3f}"/>
 <stop offset="1" stop-color="{theme["glow"]}" stop-opacity="0"/>
 </radialGradient>
+<linearGradient id="gold">
+<stop offset="0" stop-color="{theme["bar"][0]}"/>
+<stop offset="1" stop-color="{theme["bar"][1]}"/>
+</linearGradient>
 </defs>
 <rect width="{WIDTH}" height="{HEIGHT}" rx="28" fill="{theme["panel"]}"/>
 <rect width="{WIDTH}" height="{HEIGHT}" rx="28" fill="url(#glow)"/>
