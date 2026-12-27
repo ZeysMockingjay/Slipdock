@@ -135,44 +135,6 @@ export function createChoice(options, onChosen) {
     return {widget: box, select};
 }
 
-/**
- * Row of round buttons with glowing icons. The label of a button appears next to
- * the row right away when the pointer or keyboard focus is on it.
- *
- * @param {{icon: Gtk.Widget, label: string, onClicked: Function}[]} buttons
- */
-export function createGlowButtons(buttons) {
-    const text = new Gtk.Label({css_classes: ['glow-button-label']});
-    const revealer = new Gtk.Revealer({
-        child: text,
-        transition_type: Gtk.RevealerTransitionType.CROSSFADE,
-        transition_duration: 120,
-        valign: Gtk.Align.CENTER,
-        can_target: false,
-    });
-    const row = new Gtk.Box({spacing: 6});
-    row.append(revealer);
-    for (const {icon, label, onClicked} of buttons) {
-        const button = new Gtk.Button({
-            child: icon,
-            css_classes: ['round-button', 'glow-button'],
-        });
-        button.update_property([Gtk.AccessibleProperty.LABEL], [label]);
-        button.connect('clicked', onClicked);
-        button.connect('state-flags-changed', () => {
-            const active = Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.FOCUS_VISIBLE;
-            if (button.get_state_flags() & active) {
-                text.label = label;
-                revealer.reveal_child = true;
-            } else if (text.label === label) {
-                revealer.reveal_child = false;
-            }
-        });
-        row.append(button);
-    }
-    return row;
-}
-
 // Let the mouse wheel scroll the page instead of changing what it passes.
 function ignoreWheel(widget) {
     const controllers = widget.observe_controllers();

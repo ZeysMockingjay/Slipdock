@@ -19,7 +19,7 @@ import {showWelcome} from './prefs/welcome.js';
 import {
     createChoice, createLineDrawing, createScreenDrawing, openUri, RowFactory,
 } from './prefs/widgets.js';
-import {addButtonsToTry, moveTabsBelowTitle} from './prefs/windowLayout.js';
+import {addTitleButtons, moveTabsBelowTitle} from './prefs/windowLayout.js';
 
 const ICON_SIZES = [16, 24, 32, 48, 64, 96, 128];
 
@@ -66,12 +66,10 @@ export default class DockPreferences extends ExtensionPreferences {
             display, style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 
         this._factories = [];
-        const pages = [];
         const addPage = (title, iconName, createGroups) => {
             const rows = new RowFactory(settings);
             this._factories.push(rows);
             const page = new Adw.PreferencesPage({title, icon_name: iconName});
-            pages.push(page);
             createGroups(rows).forEach(group => page.add(group));
             page.add(this._createResetGroup(window, title, rows));
             window.add(page);
@@ -85,12 +83,11 @@ export default class DockPreferences extends ExtensionPreferences {
         window.set_default_size(900, 740);
         window.search_enabled = true;
         moveTabsBelowTitle(window);
-        addButtonsToTry(window, {
+        addTitleButtons(window, {
             report: () => openUri(window, getIssuesUri(this.metadata)),
             support: () => openUri(window, SUPPORT_URI),
             about: () => this._showAbout(window),
-            welcome: () => showWelcome(window, this, settings),
-        }, pages);
+        });
         // Once, and only when there is a window to be in front of.
         if (!settings.get_boolean('welcome-shown')) {
             window.connect('map', () => {
